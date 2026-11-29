@@ -2331,6 +2331,44 @@ a.byu-scores__live:hover {
   font-weight: 700;
 }
 
+.game-page__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0.65rem 0 0;
+  max-width: 46rem;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.game-page__meta > div {
+  display: inline;
+}
+
+.game-page__meta dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.game-page__meta dd {
+  display: inline;
+  margin: 0;
+}
+
+.game-page__meta > div + div::before {
+  content: " · ";
+  color: var(--muted);
+}
+
 .game-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
@@ -2585,4 +2623,46 @@ a.byu-scores__live:hover {
 .sports-teams__link:hover {
   border-color: var(--primary);
   color: var(--primary);
+}
+
+.game-stats-tabs {
+  margin-top: 1.75rem;
+}
+
+.game-stats-tabs__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.game-stats-tabs__tab {
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--border, #ddd);
+  border-radius: 999px;
+  background: transparent;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.game-stats-tabs__tab:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.game-stats-tabs__tab[aria-selected="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.game-stats-tabs__tab[aria-selected="true"]:hover {
+  color: var(--primary-foreground);
+}
+
+.game-stats-tabs__tab:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
