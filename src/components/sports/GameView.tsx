@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import GameStatsTabs from '@/components/sports/GameStatsTabs';
 import LiveRefresher from '@/components/sports/LiveRefresher';
 import { formatDenver, formatLiveStatus, formatResult } from '@/lib/scores/format';
 import { teamHref } from '@/lib/scores/paths';
@@ -22,6 +23,9 @@ export default function GameView({ page, stories }: { page: GamePageData; storie
     : game.state === 'post'
       ? (game.statusText || 'Final')
       : 'Upcoming';
+  const facts = metaFacts(game, when, byuRecord, opponentRecord, summary);
+  const byuBox = summary?.box.find((side) => side.name === 'BYU') ?? null;
+  const opponentBox = summary?.box.find((side) => side.name !== 'BYU') ?? null;
 
   return (
     <article className="game-page">
@@ -43,32 +47,37 @@ export default function GameView({ page, stories }: { page: GamePageData; storie
           {game.state === 'post' && score ? ` · ${formatResult(game)}` : ''}
         </p>
         {score ? <p className="game-page__score">{score}</p> : null}
-        <dl className="game-facts">
-          <Fact label="When" value={when.date === 'TBD' ? null : `${when.date}${when.time ? ` · ${when.time}` : ''}`} />
-          <Fact label="TV" value={game.tv} />
-          <Fact label="Line" value={summary?.line ?? null} />
-          <Fact label="Over/under" value={summary?.overUnder != null ? String(summary.overUnder) : null} />
-          <Fact label="Venue" value={game.venue} />
-          <Fact label="BYU" value={byuRecord} />
-          <Fact label={game.opponent} value={opponentRecord} />
-          <Fact
-            label="Attendance"
-            value={summary?.attendance ? summary.attendance.toLocaleString('en-US') : null}
-          />
-        </dl>
+        {facts.length > 0 ? (
+          <dl className="game-page__meta">
+            {facts.map((fact) => (
+              <div key={fact.label}>
+                <dt>{fact.label}</dt>
+                <dd>{fact.text}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
       </header>
 
       {blurb ? <p className="game-page__preview">{blurb}</p> : null}
       {started && summary && summary.linescores.length > 0 ? (
         <Linescore lines={summary.linescores} game={game} opponent={game.opponent} />
       ) : null}
+      {started && summary ? (
+        <GameStatsTabs
+          byuPanel={byuBox ? <BoxScore sides={[byuBox]} /> : null}
+          opponentLabel={game.opponent}
+          opponentPanel={opponentBox ? <BoxScore sides={[opponentBox]} /> : null}
+          comparePanel={
+            summary.teamStats.length > 0
+              ? <StatTable rows={summary.teamStats} opponent={game.opponent} />
+              : null
+          }
+        />
+      ) : null}
       {started && summary && summary.performers.length > 0 ? (
         <Performers rows={summary.performers} opponent={game.opponent} />
       ) : null}
-      {started && summary && summary.teamStats.length > 0 ? (
-        <StatTable rows={summary.teamStats} opponent={game.opponent} />
-      ) : null}
-      {started && summary && summary.box.length > 0 ? <BoxScore sides={summary.box} /> : null}
 
       {stories.length > 0 ? (
         <section className="sports-stories">
@@ -90,14 +99,33 @@ export default function GameView({ page, stories }: { page: GamePageData; storie
   );
 }
 
-function Fact({ label, value }: { label: string; value: string | null }) {
-  if (!value) return null;
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  );
+function metaFacts(
+  game: GamePageData['game'],
+  when: { date: string; time: string },
+  byuRecord: string | null,
+  opponentRecord: string | null,
+  summary: GamePageData['summary'],
+): { label: string; text: string }[] {
+  const facts: { label: string; text: string }[] = [];
+  if (when.date !== 'TBD') {
+    facts.push({
+      label: 'When',
+      text: when.time ? `${when.date} · ${when.time}` : when.date,
+    });
+  }
+  if (game.tv) facts.push({ label: 'TV', text: `TV: ${game.tv}` });
+  if (game.venue) facts.push({ label: 'Venue', text: game.venue });
+  if (byuRecord) facts.push({ label: 'BYU', text: `BYU ${byuRecord}` });
+  if (opponentRecord) facts.push({ label: game.opponent, text: `${game.opponent} ${opponentRecord}` });
+  if (summary?.line) facts.push({ label: 'Line', text: `Line: ${summary.line}` });
+  if (summary?.overUnder != null) facts.push({ label: 'Over/under', text: `O/U: ${summary.overUnder}` });
+  if (summary?.attendance) {
+    facts.push({
+      label: 'Attendance',
+      text: `Att: ${summary.attendance.toLocaleString('en-US')}`,
+    });
+  }
+  return facts;
 }
 
 function Linescore({
