@@ -37,6 +37,9 @@ export async function POST(req: Request) {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // Public sign-up is always a reader. Admins assign WRITER / EDITOR / ADMIN.
+    // emailVerified stays null. Google sign-in records it only after Google
+    // says the address is verified. Setting it here would treat an unconfirmed
+    // signup as proof of the inbox.
     const role = publicRegistrationRole(purpose);
 
     const user = await prisma.user.create({
@@ -45,6 +48,7 @@ export async function POST(req: Request) {
         email,
         password: hashedPassword,
         role,
+        emailVerified: null,
       }
     });
 

@@ -6,21 +6,117 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import GoogleProvider from 'next-auth/providers/google';
 import bcrypt from 'bcryptjs';
 import { getClientIp, rateLimit } from '@/lib/rate-limit';
+import {
+  clearPasswordOnGoogleLink,
+  googleProfileEmailVerified,
+  googleSignInDecision,
+  sessionClaimsFromUser,
+  sessionIssuedBeforeEmailLink,
+} from '@/lib/auth-policy';
 
 export const { auth, signIn, signOut, handlers } = NextAuth({
   ...authConfig,
   adapter: PrismaAdapter(prisma),
   session: { strategy: 'jwt' },
+  callbacks: {
+    ...authConfig.callbacks,
+    async signIn({ account, profile }) {
+      if (account?.provider !== 'google') return true;
+      const email = typeof profile?.email === 'string' ? profile.email.trim().toLowerCase() : '';
+      if (!email || !account.providerAccountId) return false;
+      const existing = await prisma.user.findFirst({
+        where: { email: { equals: email, mode: 'insensitive' } },
+        select: { id: true, archivedAt: true },
+      });
+      const linked = existing
+        ? await prisma.account.findFirst({
+            where: {
+              userId: existing.id,
+              provider: 'google',
+              providerAccountId: account.providerAccountId,
+            },
+            select: { id: true },
+          })
+        : null;
+      return (
+        googleSignInDecision({
+          archived: Boolean(existing?.archivedAt),
+          alreadyLinked: Boolean(linked),
+          emailVerifiedByGoogle: googleProfileEmailVerified(profile),
+        }) === 'allow'
+      );
+    },
+    async jwt({ token, user }) {
+      if (user) {
+        token.id = user.id;
+        token.role = (user as { role?: string }).role ?? token.role ?? 'USER';
+      }
+      if (!token.id) return token;
+      try {
+        const row = await prisma.user.findUnique({
+          where: { id: token.id as string },
+          select: { role: true, archivedAt: true, emailVerified: true },
+        });
+        if (!row) {
+          // The row was just created in this sign-in. A later request that
+          // cannot find the user ends the session.
+          if (user) return token;
+          return null;
+        }
+        const claims = sessionClaimsFromUser(row);
+        if (!claims) return null;
+        if (
+          sessionIssuedBeforeEmailLink({
+            role: row.role,
+            emailVerified: row.emailVerified,
+            tokenIat: typeof token.iat === 'number' ? token.iat : null,
+            isNewSignIn: Boolean(user),
+          })
+        ) {
+          return null;
+        }
+        token.role = claims.role;
+      } catch (error) {
+        console.error('[auth] role refresh', error instanceof Error ? error.message : 'error');
+      }
+      return token;
+    },
+    session({ session, token }) {
+      if (session.user) {
+        session.user.role = token.role as string;
+        session.user.id = token.id as string;
+      }
+      return session;
+    },
+  },
+  events: {
+    async linkAccount({ user, account }) {
+      if (account.provider !== 'google' || !user.id) return;
+      const row = await prisma.user.findUnique({
+        where: { id: user.id },
+        select: { role: true, emailVerified: true, password: true },
+      });
+      if (!row) return;
+      const data: { emailVerified?: Date; password?: string | null } = {};
+      if (row.emailVerified == null) data.emailVerified = new Date();
+      // Reader-only. A pre-created unverified password cannot survive the link.
+      // Staff keep their password. People who already linked Google never hit this.
+      if (clearPasswordOnGoogleLink(row)) data.password = null;
+      if (Object.keys(data).length === 0) return;
+      await prisma.user.update({ where: { id: user.id }, data });
+    },
+  },
   providers: [
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID || 'placeholder',
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'placeholder',
-      // Kept. Google checks the email address, and this site already has
-      // credential readers, Stripe membership rows, and staff accounts on the
-      // same email. Without this flag, "Sign in with Google" fails with
-      // OAuthAccountNotLinked for anyone who already has a user row and has
-      // not linked Google. Public registration also does not set emailVerified,
-      // so Auth.js will not link those accounts on its own.
+      // Kept so existing readers who signed up with a password can add Google
+      // without getting OAuthAccountNotLinked. Google's email_verified claim
+      // is required for that first link (see signIn). Archived users are
+      // refused. A reader password on an unverified row is cleared at link
+      // time so it cannot be used to keep a squatted account. Staff passwords
+      // are not cleared. Accounts that already have Google linked do not use
+      // this flag again.
       allowDangerousEmailAccountLinking: true,
     }),
     CredentialsProvider({

@@ -1,15 +1,15 @@
 import { google } from '@ai-sdk/google';
-import { streamText, type ModelMessage } from 'ai';
+import { streamText } from 'ai';
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { getArticleUrl } from '@/lib/routes';
 import { GEMINI_MODEL } from '@/lib/ai';
 import { getClientIp, rateLimit } from '@/lib/rate-limit';
 import {
-  CHAT_MAX_INPUT_CHARS,
   chatMayUseArticlePath,
   isPublicChatArticle,
   publicChatArticleWhere,
+  publicChatMessages,
 } from '@/lib/chat-guard';
 export const maxDuration = 30;
 
@@ -22,23 +22,15 @@ export async function POST(req: Request) {
 
   try {
     const { messages, pathname } = await req.json();
-    if (!Array.isArray(messages) || messages.length === 0) {
+    const parsed = publicChatMessages(messages);
+    if (!parsed.ok) {
+      if (parsed.reason === 'long') {
+        return new Response('Message is too long', { status: 400 });
+      }
       return new Response('Bad request', { status: 400 });
     }
-
-    const recent = messages.slice(-12);
-    const latest = recent[recent.length - 1] as { content?: unknown } | undefined;
-    const latestText = typeof latest?.content === 'string' ? latest.content : '';
-    if (latestText.length > CHAT_MAX_INPUT_CHARS) {
-      return new Response('Message is too long', { status: 400 });
-    }
-    const boundedMessages: ModelMessage[] = recent.flatMap((message) => {
-      if (!message || typeof message !== 'object') return [];
-      const record = message as { role?: unknown; content?: unknown };
-      const role = record.role === 'assistant' || record.role === 'system' ? record.role : 'user';
-      const content = typeof record.content === 'string' ? record.content.slice(0, CHAT_MAX_INPUT_CHARS) : '';
-      return [{ role, content }];
-    });
+    const boundedMessages = parsed.messages;
+    const latestText = boundedMessages[boundedMessages.length - 1]?.content ?? '';
 
     let currentPageContext = '';
     if (chatMayUseArticlePath(pathname)) {

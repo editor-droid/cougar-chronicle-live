@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { auth } from '@/auth';
 import prisma from '@/lib/prisma';
+import { siteOriginForRedirect } from '@/lib/site-origin';
 
 /** Stripe Customer Portal for cancel/update membership. */
 export async function POST(req: Request) {
@@ -26,7 +27,10 @@ export async function POST(req: Request) {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
       apiVersion: '2023-10-16' as any,
     });
-    const origin = req.headers.get('origin') || new URL(req.url).origin;
+    const origin = siteOriginForRedirect([
+      req.headers.get('origin'),
+      new URL(req.url).origin,
+    ]);
 
     const portal = await stripe.billingPortal.sessions.create({
       customer: user.stripeId,

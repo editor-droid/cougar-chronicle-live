@@ -3,6 +3,8 @@ interface RateLimitInfo {
   resetTime: number;
 }
 
+// Per server process. This repo has no shared store for limits, and a new
+// hosted service is not added here. A second instance does not see these counts.
 const rateLimits = new Map<string, RateLimitInfo>();
 
 function pruneExpired(now: number) {
