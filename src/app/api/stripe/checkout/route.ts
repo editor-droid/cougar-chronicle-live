@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { auth } from '@/auth';
+import { siteOriginForRedirect } from '@/lib/site-origin';
 
 export async function POST(req: Request) {
   try {
@@ -31,7 +32,10 @@ export async function POST(req: Request) {
       metadata = JSON.parse((formData.get('metadata') as string) || '{}');
       name = formData.get('name') as string;
     }
-    const origin = req.headers.get('origin') || new URL(req.url).origin;
+    const origin = siteOriginForRedirect([
+      req.headers.get('origin'),
+      new URL(req.url).origin,
+    ]);
 
     let checkoutSession;
 

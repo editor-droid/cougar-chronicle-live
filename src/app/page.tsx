@@ -9,14 +9,22 @@ import VideoHighlights from '@/components/VideoHighlights';
 import ByuScoresWidget from '@/components/ByuScoresWidget';
 import LiveScoreBar from '@/components/sports/LiveScoreBar';
 import { resolveStreamEmbedUrl, resolveStreamThumbnailUrl } from '@/lib/videos';
+import { siteOrigin } from '@/lib/scores/seo';
 import type { Metadata } from 'next';
+
+const homeUrl = `${siteOrigin()}/`;
 
 export const metadata: Metadata = {
   title: 'The Cougar Chronicle | Faith, Reason, and Politics at BYU',
   description: 'National-grade news platform for the BYU community. Faith, News, and Opinion.',
+  alternates: { canonical: homeUrl },
   openGraph: {
     title: 'The Cougar Chronicle | Faith, Reason, and Politics at BYU',
     description: 'Faith, News, and Opinion for the BYU community. Independent conservative journalism.',
+    url: homeUrl,
+    siteName: 'The Cougar Chronicle',
+    locale: 'en_US',
+    type: 'website',
     images: [{ url: '/default-og.png', width: 1200, height: 630 }],
   },
   twitter: {

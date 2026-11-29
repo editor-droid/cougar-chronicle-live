@@ -1,9 +1,8 @@
-import NextAuth from 'next-auth';
 import { NextResponse } from 'next/server';
 import type { NextFetchEvent, NextRequest } from 'next/server';
-import { authConfig } from '@/auth.config';
+import { auth } from '@/auth';
 
-const authMiddleware = NextAuth(authConfig).auth;
+export const runtime = 'nodejs';
 
 /** Legacy R2 public host → custom CDN (pub-*.r2.dev is off in production). */
 const LEGACY_R2 = /https?:\/\/pub-[a-f0-9]+\.r2\.dev/i;
@@ -26,8 +25,10 @@ export default function middleware(req: NextRequest, event: NextFetchEvent) {
     return NextResponse.next();
   }
 
+  // Same NextAuth instance as server components, so role and archive are
+  // read from the database on dashboard and account requests.
   // @ts-expect-error NextAuth middleware typing
-  return authMiddleware(req, event);
+  return auth(req, event);
 }
 
 export const config = {

@@ -1,9 +1,12 @@
 'use server';
 
 import { randomBytes } from 'crypto';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import prisma from '@/lib/prisma';
 import { sendOneEmail } from '@/lib/email';
+import { forgotPasswordAllowed } from '@/lib/forgot-password-limit';
+import { getClientIp } from '@/lib/rate-limit';
 
 function publicSiteOrigin(): string {
   const candidates = [
@@ -30,7 +33,10 @@ export async function requestPasswordReset(formData: FormData) {
     .trim()
     .toLowerCase();
 
-  if (email) {
+  const headerList = await headers();
+  const allowed = forgotPasswordAllowed(getClientIp({ headers: headerList }), email);
+  // Always the same "sent" page, including when the limit trips or the email is unknown.
+  if (allowed && email) {
     const user = await prisma.user.findFirst({
       where: { email: { equals: email, mode: 'insensitive' } },
     });

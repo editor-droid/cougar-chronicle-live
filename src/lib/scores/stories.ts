@@ -8,12 +8,15 @@ export type StoryRef = {
   espnEventId?: string | null;
 };
 
-export function chosenEventId(story: StoryRef): string | null {
+export function chosenEventId(story: { espnEventId?: string | null }): string | null {
   const id = story.espnEventId?.trim();
   return id ? id : null;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Same window game pages already use when a story has a publish date. */
+export const STORY_WINDOW_DAYS = 16;
+const SPORT_KEYS = ['football', 'mens-basketball', 'womens-basketball', 'womens-soccer'] as const;
 const REJECT_NEXT = new Set(['state', 'st', 'st.', 'tech', 'valley', 'a&m']);
 
 function escapeRegExp(value: string): string {
@@ -34,20 +37,67 @@ export function mentionsOpponent(title: string, opponent: string): boolean {
 
 export function titleMentionsSport(title: string, sport: SportKey): boolean {
   const hay = title.toLowerCase();
-  if (sport === 'football') return hay.includes('football');
+  // Holy War is the BYU–Utah football rivalry. Those headlines rarely say "football".
+  if (sport === 'football') return hay.includes('football') || hay.includes('holy war');
   if (sport === 'womens-soccer') return hay.includes('soccer');
   if (sport === 'mens-basketball') return /men['’]?s basketball|mens basketball|men['’]?s hoops/.test(hay);
   return /women['’]?s basketball|womens basketball|women['’]?s hoops/.test(hay);
 }
 
-export function storyFitsSport(title: string, sport: SportKey, opponents: string[]): boolean {
-  const own = titleMentionsSport(title, sport);
-  const other = (['football', 'mens-basketball', 'womens-basketball', 'womens-soccer'] as const).some(
-    (key) => key !== sport && titleMentionsSport(title, key),
-  );
-  if (other && !own) return false;
+/** Substrings that mean the headline is about this sport, for the team-page query. */
+export function sportTitleNeedles(sport: SportKey): string[] {
+  if (sport === 'football') return ['football', 'holy war'];
+  if (sport === 'womens-soccer') return ['soccer'];
+  if (sport === 'mens-basketball') {
+    return ["men's basketball", 'men’s basketball', 'mens basketball', "men's hoops", 'men’s hoops', 'mens hoops'];
+  }
+  return ["women's basketball", 'women’s basketball', 'womens basketball', "women's hoops", 'women’s hoops', 'womens hoops'];
+}
+
+export type SportFitGame = { id?: string; opponent: string; start: string };
+
+function publishedMs(publishedAt: string | null | undefined): number | null {
+  if (!publishedAt) return null;
+  const ms = Date.parse(publishedAt);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function withinStoryWindow(published: number, game: SportFitGame): boolean {
+  const start = Date.parse(game.start);
+  if (!Number.isFinite(start)) return false;
+  return Math.abs(published - start) / DAY_MS <= STORY_WINDOW_DAYS;
+}
+
+/**
+ * Team-page "Latest stories".
+ * A sport word is enough. An opponent name is enough only inside the same
+ * 16-day window game pages already use, so a football recap that names Utah
+ * or Kansas does not stay on every sport that plays those schools later.
+ * An editor-selected event id for this sport still counts. One for another
+ * sport does not.
+ */
+export function storyFitsSport(
+  story: Pick<StoryRef, 'title'> & Partial<Pick<StoryRef, 'publishedAt' | 'espnEventId'>>,
+  sport: SportKey,
+  games: readonly SportFitGame[],
+  otherGames: readonly SportFitGame[] = [],
+): boolean {
+  const chosen = chosenEventId(story);
+  if (chosen) {
+    if (games.some((game) => game.id === chosen)) return true;
+    if (otherGames.some((game) => game.id === chosen)) return false;
+  }
+
+  const own = titleMentionsSport(story.title, sport);
+  const namesOther = SPORT_KEYS.some((key) => key !== sport && titleMentionsSport(story.title, key));
+  if (namesOther && !own) return false;
   if (own) return true;
-  return opponents.some((opponent) => mentionsOpponent(title, opponent));
+
+  const published = publishedMs(story.publishedAt);
+  if (published == null) return false;
+  return games.some(
+    (game) => mentionsOpponent(story.title, game.opponent) && withinStoryWindow(published, game),
+  );
 }
 
 function daysApart(story: StoryRef, game: ScoreGame): number | null {
@@ -64,7 +114,7 @@ export function storyMatchesGame(story: StoryRef, game: ScoreGame): boolean {
   if (chosen) return chosen === game.id;
   if (!mentionsOpponent(story.title, game.opponent)) return false;
   const days = daysApart(story, game);
-  return days == null || days <= 16;
+  return days == null || days <= STORY_WINDOW_DAYS;
 }
 
 export function storiesForGame<T extends StoryRef>(game: ScoreGame, stories: T[]): T[] {

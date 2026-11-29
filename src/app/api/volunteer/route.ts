@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { getClientIp, rateLimit } from '@/lib/rate-limit';
+import { configuredSiteOrigin } from '@/lib/site-origin';
+import { authSecret, escapeHtml, readSampleTicket } from '@/lib/volunteer-sample';
 
 const resend = new Resend(process.env.RESEND_API_KEY || 're_placeholder');
 
@@ -13,7 +15,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { name, email, phone, interests, message, website } = body; // honeypot
+    const { name, email, phone, interests, message, website, sampleToken } = body; // honeypot
 
     if (website && website.trim() !== '') {
       console.log('Bot detected via honeypot on volunteer from', ip);
@@ -22,6 +24,24 @@ export async function POST(req: Request) {
 
     if (!name || !email) {
       return NextResponse.json({ error: 'Name and Email are required' }, { status: 400 });
+    }
+
+    let sampleHtml = '';
+    if (typeof sampleToken === 'string' && sampleToken.trim()) {
+      let ticket: ReturnType<typeof readSampleTicket> = null;
+      try {
+        ticket = readSampleTicket(sampleToken.trim(), authSecret());
+      } catch {
+        return NextResponse.json({ error: 'Could not attach the writing sample.' }, { status: 500 });
+      }
+      if (!ticket) {
+        return NextResponse.json(
+          { error: 'Writing sample expired or was not accepted. Please upload the PDF again.' },
+          { status: 400 },
+        );
+      }
+      const href = `${configuredSiteOrigin()}/api/volunteer/sample?token=${encodeURIComponent(sampleToken.trim())}`;
+      sampleHtml = `<p><strong>Writing sample PDF:</strong> <a href="${escapeHtml(href)}">${escapeHtml(ticket.name)}</a></p><p style="font-size:12px;color:#64748b;">This link works for 30 days, then it stops. Save the PDF if you still need it after that. It is not a public file on the CDN.</p>`;
     }
 
     if (process.env.RESEND_API_KEY && !process.env.RESEND_API_KEY.includes('placeholder')) {
@@ -43,6 +63,7 @@ export async function POST(req: Request) {
               
               <h3 style="margin-top: 20px; border-bottom: 1px solid #e2e8f0; padding-bottom: 5px;">Message/Experience:</h3>
               <p style="white-space: pre-wrap; color: #334155;">${message || 'No message provided.'}</p>
+              ${sampleHtml}
             </div>
           </div>
         `,
@@ -53,7 +74,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Failed to send application. ' + emailRes.error.message }, { status: 500 });
       }
     } else {
-      console.log('No Resend API Key configured. Mocking volunteer email:', body);
+      console.log('No Resend API Key configured. Mocking volunteer email for', email);
     }
 
     return NextResponse.json({ success: true, message: 'Application submitted successfully!' });

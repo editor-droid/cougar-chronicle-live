@@ -1,6 +1,6 @@
 import prisma from '@/lib/prisma';
 import { getArticleUrl } from '@/lib/routes';
-import { storiesForGame, storyFitsSport, type StoryRef } from './stories';
+import { sportTitleNeedles, storiesForGame, storyFitsSport, STORY_WINDOW_DAYS, type StoryRef } from './stories';
 import type { ScoreGame, SportKey } from './types';
 
 export type LinkedStory = StoryRef & { href: string };
@@ -67,17 +67,47 @@ export async function linkedStories(game: ScoreGame): Promise<LinkedStory[]> {
   }
 }
 
-export async function sportStories(sport: SportKey, opponents: string[]): Promise<LinkedStory[]> {
+export async function sportStories(
+  sport: SportKey,
+  games: ScoreGame[],
+  otherGames: ScoreGame[] = [],
+): Promise<LinkedStory[]> {
+  const windowMs = STORY_WINDOW_DAYS * DAY_MS;
+  const opponentWindows = games.flatMap((game) => {
+    const start = Date.parse(game.start);
+    const opponent = game.opponent.trim();
+    if (!Number.isFinite(start) || opponent.length < 3) return [];
+    return [
+      {
+        title: { contains: opponent, mode: 'insensitive' as const },
+        publishedAt: {
+          gte: new Date(start - windowMs),
+          lte: new Date(start + windowMs),
+        },
+      },
+    ];
+  });
+  const eventIds = games.map((game) => game.id).filter(Boolean);
   try {
     const posts = await prisma.post.findMany({
-      where: { state: 'PUBLISHED', category: 'sports' },
+      where: {
+        state: 'PUBLISHED',
+        category: 'sports',
+        OR: [
+          ...opponentWindows,
+          ...sportTitleNeedles(sport).map((needle) => ({
+            title: { contains: needle, mode: 'insensitive' as const },
+          })),
+          ...(eventIds.length > 0 ? [{ espnEventId: { in: eventIds } }] : []),
+        ],
+      },
       select: storySelect,
       orderBy: { publishedAt: 'desc' },
-      take: 60,
+      take: 80,
     });
     return posts
       .map(toStory)
-      .filter((story) => storyFitsSport(story.title, sport, opponents))
+      .filter((story) => storyFitsSport(story, sport, games, otherGames))
       .slice(0, 6);
   } catch (error) {
     console.error('[sports] sport stories', error instanceof Error ? error.message : 'error');

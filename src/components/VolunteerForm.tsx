@@ -47,7 +47,7 @@ export default function VolunteerForm({
     linkedin: '',
     facebook: '',
     sampleUrl: '',
-    samplePdfUrl: '',
+    sampleToken: '',
     samplePdfName: '',
     website: '', // honeypot
   });
@@ -85,7 +85,7 @@ export default function VolunteerForm({
   };
 
   const clearPdf = () => {
-    setFormData((prev) => ({ ...prev, samplePdfUrl: '', samplePdfName: '' }));
+    setFormData((prev) => ({ ...prev, sampleToken: '', samplePdfName: '' }));
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -110,31 +110,20 @@ export default function VolunteerForm({
     setErrorMessage('');
     setStatus('idle');
     try {
+      const body = new FormData();
+      body.append('file', file);
       const presign = await fetch('/api/volunteer/upload', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          filename: file.name,
-          contentType: file.type || 'application/pdf',
-        }),
+        body,
       });
       const presignData = await presign.json();
-      if (!presign.ok) {
-        throw new Error(presignData.error || 'Could not start upload');
-      }
-
-      const put = await fetch(presignData.uploadUrl, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/pdf' },
-        body: file,
-      });
-      if (!put.ok) {
-        throw new Error('PDF upload failed. Please try again.');
+      if (!presign.ok || !presignData.token) {
+        throw new Error(presignData.error || 'Could not upload the PDF');
       }
 
       setFormData((prev) => ({
         ...prev,
-        samplePdfUrl: presignData.publicUrl,
+        sampleToken: presignData.token,
         samplePdfName: file.name,
       }));
     } catch (err) {
@@ -168,10 +157,8 @@ export default function VolunteerForm({
     if (formData.sampleUrl.trim()) {
       sampleParts.push(`Link / Google Doc: ${formData.sampleUrl.trim()}`);
     }
-    if (formData.samplePdfUrl) {
-      sampleParts.push(
-        `PDF: ${formData.samplePdfName || 'writing-sample.pdf'} — ${formData.samplePdfUrl}`
-      );
+    if (formData.sampleToken) {
+      sampleParts.push(`PDF attached: ${formData.samplePdfName || 'writing-sample.pdf'}`);
     }
 
     try {
@@ -193,6 +180,7 @@ export default function VolunteerForm({
             .join('\n\n'),
           interests: formData.interests,
           website: formData.website,
+          sampleToken: formData.sampleToken || undefined,
         }),
       });
 
@@ -513,7 +501,7 @@ export default function VolunteerForm({
                 style={{ display: 'none' }}
               />
 
-              {!formData.samplePdfUrl ? (
+              {!formData.sampleToken ? (
                 <button
                   type="button"
                   disabled={uploadBusy}
