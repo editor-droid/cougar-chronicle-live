@@ -13,9 +13,10 @@ import {
   sendOneEmail,
   withUtm,
 } from './email';
+import { contactPropertiesForSubscribers } from './email-tokens';
 import { segmentNameForPost, VIDEO_SEGMENT_NAME } from './marketing-segments';
 import { sendMarketingBroadcast } from './resend-marketing';
-import { subscriberWhereForPost } from './subscriber-prefs';
+import { subscriberListWhereForPost } from './subscriber-prefs';
 import { emailVideoThumbnailUrl } from './videos';
 
 export async function broadcastPostPublication(
@@ -93,19 +94,20 @@ export async function broadcastPostPublication(
     }
 
     console.log(
-      `\n[BROADCAST] Article category=${post.category} format=${post.format} breaking=${!!post.isBreaking} title=${post.title}\n`
+      `\n[BROADCAST] Article category=${post.category} format=${post.format} breaking=${!!post.isBreaking} emailSubscribers=${post.emailSubscribers !== false} title=${post.title}\n`
     );
 
-    if (!isMarketingConfigured()) {
+    const listWhere = subscriberListWhereForPost(post);
+    if (!listWhere) {
+      console.log('[BROADCAST] Subscriber list email skipped for this story');
+    } else if (!isMarketingConfigured()) {
       console.error('[BROADCAST] Resend marketing is not configured — not sending list email');
     } else {
       // Instant email: wantsInstant + matching topic (or breaking / America 250).
       // Weekly digesters still get the digest cron in addition.
-      const whereClause = subscriberWhereForPost(post);
-
       const subscribers = await prisma.subscriber.findMany({
-        where: whereClause,
-        select: { email: true },
+        where: listWhere,
+        select: { id: true, email: true, tokenVersion: true },
       });
       const emails = subscribers.map((s) => s.email.trim()).filter(isValidEmail);
 
@@ -172,6 +174,7 @@ export async function broadcastPostPublication(
         const sent = await sendMarketingBroadcast({
           segmentName: segmentNameForPost(post),
           emails,
+          contactProperties: contactPropertiesForSubscribers(subscribers, origin),
           subject,
           html,
           name: subject,
@@ -220,7 +223,7 @@ export async function broadcastVideoPublication(video: {
     try {
       const subscribers = await prisma.subscriber.findMany({
         where: { isActive: true, wantsVideos: true, wantsInstant: true },
-        select: { email: true },
+        select: { id: true, email: true, tokenVersion: true },
       });
       const emails = subscribers.map((s) => s.email.trim()).filter(isValidEmail);
 
@@ -260,6 +263,7 @@ export async function broadcastVideoPublication(video: {
         const sent = await sendMarketingBroadcast({
           segmentName: VIDEO_SEGMENT_NAME,
           emails,
+          contactProperties: contactPropertiesForSubscribers(subscribers, origin),
           subject,
           html,
           name: subject,

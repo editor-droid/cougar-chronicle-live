@@ -4,6 +4,7 @@ import { getArticleUrl } from '@/lib/routes';
 import prisma from '@/lib/prisma';
 import { getClientIp, rateLimit } from '@/lib/rate-limit';
 import {
+  escapeEmailHtml,
   getResend,
   isResendConfigured,
   isValidEmail,
@@ -11,6 +12,13 @@ import {
   newsletterHeroImageHtml,
   sendOneEmail,
 } from '@/lib/email';
+import {
+  broadcastContactProperties,
+  emailTokenSecret,
+  LONG_LINK_TTL_MS,
+  preferencePageUrl,
+  signEmailToken,
+} from '@/lib/email-tokens';
 
 const AUDIENCE_ID = process.env.RESEND_AUDIENCE_ID || '993e7864-bb3a-4543-a437-a7848b030657';
 
@@ -105,11 +113,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid email' }, { status: 400 });
     }
 
+    let savedSubscriber: { id: string; email: string; tokenVersion: number } | null = null;
     try {
-      await prisma.subscriber.upsert({
+      savedSubscriber = await prisma.subscriber.upsert({
         where: { email },
         update: { isActive: true, name: name || undefined },
         create: { email, name: name || null },
+        select: { id: true, email: true, tokenVersion: true },
       });
     } catch (dbError) {
       console.error('Database connection error during subscription:', dbError);
@@ -119,11 +129,17 @@ export async function POST(req: Request) {
     if (isResendConfigured()) {
       try {
         const resend = getResend();
+        const originForLinks =
+          req.headers.get('origin') || process.env.NEXTAUTH_URL || 'https://thecougarchronicle.com';
+        const contactProperties = savedSubscriber
+          ? broadcastContactProperties(savedSubscriber, originForLinks, emailTokenSecret())
+          : null;
         const contactPayload = {
           email,
           firstName: name || undefined,
           unsubscribed: false,
           audienceId: AUDIENCE_ID,
+          ...(contactProperties ? { properties: contactProperties } : {}),
         };
         const contactRes = await resend.contacts.create(contactPayload);
         if (contactRes.error) {
@@ -141,7 +157,36 @@ export async function POST(req: Request) {
     if (isResendConfigured()) {
       const origin =
         req.headers.get('origin') || process.env.NEXTAUTH_URL || 'https://thecougarchronicle.com';
-      const unsubLink = `${origin}/unsubscribe?email=${encodeURIComponent(email)}`;
+      const secret = emailTokenSecret();
+      const prefsToken =
+        savedSubscriber && secret
+          ? signEmailToken({
+              purpose: 'prefs',
+              subscriberId: savedSubscriber.id,
+              tokenVersion: savedSubscriber.tokenVersion,
+              email: savedSubscriber.email,
+              secret,
+              ttlMs: LONG_LINK_TTL_MS,
+            })
+          : null;
+      const unsubToken =
+        savedSubscriber && secret
+          ? signEmailToken({
+              purpose: 'unsubscribe',
+              subscriberId: savedSubscriber.id,
+              tokenVersion: savedSubscriber.tokenVersion,
+              email: savedSubscriber.email,
+              secret,
+              ttlMs: LONG_LINK_TTL_MS,
+            })
+          : null;
+      const prefsUrl = escapeEmailHtml(
+        prefsToken ? preferencePageUrl(origin, prefsToken) : `${origin}/email-preferences`,
+      );
+      const unsubUrl = escapeEmailHtml(
+        unsubToken ? preferencePageUrl(origin, unsubToken) : `${origin}/email-preferences`,
+      );
+      const accountUrl = escapeEmailHtml(`${origin}/view-account`);
       const greeting = name ? `Hi ${name},` : 'Hello,';
 
       let recentPostsHtml = '';
@@ -202,8 +247,11 @@ export async function POST(req: Request) {
             <div style="background-color: #f1f5f9; padding: 20px; text-align: center; border-top: 1px solid #e2e8f0;">
               <p style="font-size: 12px; color: #64748b; margin: 0 0 10px 0;">&copy; ${new Date().getFullYear()} The Cougar Chronicle. All rights reserved.</p>
               <p style="font-size: 12px; color: #64748b; margin: 0;">
-                You can <a href="${origin}/account" style="color: #1e2b4d; text-decoration: underline;">manage preferences</a>
-                or <a href="${unsubLink}" style="color: #1e2b4d; text-decoration: underline;">unsubscribe</a> anytime.
+                <a href="${prefsUrl}" style="color: #1e2b4d; text-decoration: underline;">Update preferences</a>
+                &nbsp;·&nbsp;
+                <a href="${unsubUrl}" style="color: #1e2b4d; text-decoration: underline;">Unsubscribe</a>
+                &nbsp;·&nbsp;
+                <a href="${accountUrl}" style="color: #1e2b4d; text-decoration: underline;">View account</a>
               </p>
             </div>
           </div>

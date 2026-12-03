@@ -24,6 +24,7 @@ export default async function SubscribersPage() {
           wantsCampus: s.wantsCampus,
           wantsPolitics: s.wantsPolitics,
           wantsFaith: s.wantsFaith,
+          wantsSports: s.wantsSports,
           wantsOpinion: s.wantsOpinion,
           wantsVideos: s.wantsVideos,
           createdAt: s.createdAt.toISOString(),

@@ -278,6 +278,7 @@ export function useEditorAutosave(options: Options) {
     options.draft.customAuthor,
     options.draft.isPremium,
     options.draft.showDonateCta,
+    options.draft.emailSubscribers,
     options.draft.isAmerica250,
     options.draft.isBreaking,
     options.draft.breakingHours,

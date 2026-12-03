@@ -220,6 +220,10 @@ export default async function AccountPage() {
                 <span className="font-sans font-medium">Faith & Religion</span>
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer' }}>
+                <input type="checkbox" name="wantsSports" defaultChecked={subscriber?.wantsSports ?? true} style={{ width: '1.2rem', height: '1.2rem' }} />
+                <span className="font-sans font-medium">Sports</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer' }}>
                 <input type="checkbox" name="wantsOpinion" defaultChecked={subscriber?.wantsOpinion ?? true} style={{ width: '1.2rem', height: '1.2rem' }} />
                 <span className="font-sans font-medium">Opinion & Editorial</span>
               </label>

@@ -5,6 +5,7 @@ const TOPIC_SEGMENT: Record<TopicPref, string> = {
   wantsCampus: 'CC instant campus',
   wantsPolitics: 'CC instant politics',
   wantsFaith: 'CC instant faith',
+  wantsSports: 'CC instant sports',
   wantsOpinion: 'CC instant opinion',
 };
 
