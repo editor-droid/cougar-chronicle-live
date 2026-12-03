@@ -70,6 +70,7 @@ export function revisionToDraft(revision: FullRevision, fallbackAuthorId: string
     customAuthor: revision.customAuthor || '',
     isPremium: Boolean(revision.isPremium),
     showDonateCta: revision.showDonateCta !== false,
+    emailSubscribers: true,
     isAmerica250: Boolean(revision.isAmerica250),
     isBreaking: Boolean(revision.isBreaking),
     breakingHours: 24,

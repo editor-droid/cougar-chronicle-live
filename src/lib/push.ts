@@ -86,6 +86,7 @@ export function topicsForPost(post: {
   else if (pref === 'wantsPolitics') topics.push('politics');
   else if (pref === 'wantsFaith') topics.push('faith');
   else if (pref === 'wantsOpinion') topics.push('opinion');
+  // Sports is its own email list. Device push still follows the News switch.
   else topics.push('news');
   return topics;
 }

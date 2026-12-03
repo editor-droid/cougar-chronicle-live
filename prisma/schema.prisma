@@ -77,6 +77,8 @@ model Post {
   isBreaking        Boolean        @default(false)
   /// Show in-article donate blurbs (mid/end). Default on for free articles.
   showDonateCta     Boolean        @default(true)
+  /// When false, publishing skips the subscriber list email. Author mail and push still send.
+  emailSubscribers  Boolean        @default(true)
   breakingUntil     DateTime?
   customAuthor      String?
   /// Staff writer responsible for this draft. Separate from the public byline.
@@ -208,10 +210,25 @@ model Subscriber {
   wantsPolitics  Boolean  @default(true)
   wantsFaith     Boolean  @default(true)
   wantsOpinion   Boolean  @default(true)
+  wantsSports    Boolean  @default(true)
   wantsVideos    Boolean  @default(true)
   wantsDigest    Boolean  @default(true)
   wantsInstant   Boolean  @default(true)
   wantsBreaking  Boolean  @default(true)
+  /// Raised when this address unsubscribes, so older signed links stop working.
+  tokenVersion   Int      @default(0)
+}
+
+/// Single-use passwordless sign-in. The raw token is never stored.
+model LoginLink {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique
+  email      String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([email, createdAt])
 }
 
 model EditorialNote {

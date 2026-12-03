@@ -277,14 +277,21 @@ export function newsletterDonateHtml(opts: {
 }
 
 /**
- * Shared footer for list emails.
- * Omit recipientEmail on marketing broadcasts so Resend fills the unsubscribe link per contact.
+ * Shared footer for subscriber emails.
+ * Broadcasts use Resend contact properties so each person gets their own link.
+ * The pipe fallback is the email-in page when a contact has no property yet.
+ * Per-recipient mail passes the signed URLs directly.
  */
-export function newsletterEmailFooter(origin: string, recipientEmail?: string): string {
-  const unsub = recipientEmail
-    ? `${origin}/unsubscribe?email=${encodeURIComponent(recipientEmail)}`
-    : '{{{RESEND_UNSUBSCRIBE_URL}}}';
-  const prefs = `${origin}/account`;
+export function newsletterEmailFooter(
+  origin: string,
+  personal?: { prefsUrl: string; unsubscribeUrl: string },
+): string {
+  const prefs = personal?.prefsUrl || `{{{prefs_url|${origin}/email-preferences}}}`;
+  const unsub = personal?.unsubscribeUrl || `{{{unsub_url|${origin}/email-preferences}}}`;
+  const account = `${origin}/view-account`;
+  const compliance = personal
+    ? ''
+    : `<p style="font-size: 11px; color: #bbb; text-align: center; line-height: 1.6; margin: 8px 0 0 0;"><a href="{{{RESEND_UNSUBSCRIBE_URL}}}" style="color: #bbb; text-decoration: underline;">Unsubscribe via your mail client</a></p>`;
   return `
     <hr style="border: none; border-top: 1px solid #eaeaea; margin-top: 40px; margin-bottom: 16px;" />
     <p style="font-size: 12px; color: #999; text-align: center; line-height: 1.6; margin: 0 0 8px 0;">
@@ -292,9 +299,12 @@ export function newsletterEmailFooter(origin: string, recipientEmail?: string): 
       This is not a transactional message — you can opt out anytime.
     </p>
     <p style="font-size: 12px; color: #999; text-align: center; line-height: 1.6; margin: 0;">
-      <a href="${prefs}" style="color: #1B2253; text-decoration: underline;">Manage preferences</a>
+      <a href="${prefs}" style="color: #1B2253; text-decoration: underline;">Update preferences</a>
       &nbsp;·&nbsp;
       <a href="${unsub}" style="color: #1B2253; text-decoration: underline;">Unsubscribe</a>
+      &nbsp;·&nbsp;
+      <a href="${account}" style="color: #1B2253; text-decoration: underline;">View account</a>
     </p>
+    ${compliance}
   `;
 }

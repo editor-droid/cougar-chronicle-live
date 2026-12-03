@@ -367,6 +367,7 @@ export async function savePost(
         isAmerica250: data.isAmerica250 !== undefined ? data.isAmerica250 : false,
         isBreaking: data.isBreaking !== undefined ? data.isBreaking : false,
         showDonateCta: data.showDonateCta !== undefined ? Boolean(data.showDonateCta) : true,
+        emailSubscribers: data.emailSubscribers !== false,
         // Always set an absolute expiry when Breaking is on (default 24h). Never leave null forever.
         breakingUntil:
           data.isBreaking
@@ -452,6 +453,7 @@ export async function savePost(
         isAmerica250: data.isAmerica250 !== undefined ? data.isAmerica250 : false,
         isBreaking: data.isBreaking !== undefined ? data.isBreaking : false,
         showDonateCta: data.showDonateCta !== undefined ? Boolean(data.showDonateCta) : true,
+        emailSubscribers: data.emailSubscribers !== false,
         breakingUntil:
           data.isBreaking
             ? computeBreakingUntil(data.breakingHours)

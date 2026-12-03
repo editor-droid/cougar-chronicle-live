@@ -27,6 +27,7 @@ function draft(title: string): EditorDraft {
     customAuthor: '',
     isPremium: false,
     showDonateCta: true,
+    emailSubscribers: true,
     isAmerica250: false,
     isBreaking: false,
     breakingHours: 24,

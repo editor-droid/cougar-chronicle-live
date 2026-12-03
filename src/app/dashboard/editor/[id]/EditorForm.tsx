@@ -142,6 +142,7 @@ export default function EditorForm({
   const [isPremium, setIsPremium] = useState(post?.isPremium || false);
   // Default on; only false when explicitly disabled on the post
   const [showDonateCta, setShowDonateCta] = useState(post?.showDonateCta !== false);
+  const [emailSubscribers, setEmailSubscribers] = useState(post?.emailSubscribers !== false);
   const [keyInsights, setKeyInsights] = useState(post?.keyInsights || '');
   const [assignedAuthorId, setAssignedAuthorId] = useState(post?.authorId || authorId);
   const [printEditionId, setPrintEditionId] = useState(post?.printEditionId || '');
@@ -190,6 +191,7 @@ export default function EditorForm({
     setCustomAuthor(next.customAuthor);
     setIsPremium(next.isPremium);
     setShowDonateCta(next.showDonateCta);
+    setEmailSubscribers(next.emailSubscribers !== false);
     setIsAmerica250(next.isAmerica250);
     setIsBreaking(next.isBreaking);
     setBreakingHours(next.breakingHours === '' ? 24 : next.breakingHours);
@@ -219,6 +221,7 @@ export default function EditorForm({
     customAuthor,
     isPremium,
     showDonateCta,
+    emailSubscribers,
     isAmerica250,
     isBreaking,
     breakingHours,
@@ -240,9 +243,9 @@ export default function EditorForm({
   });
 
   const restoreRevision = useCallback((next: EditorDraft) => {
-    applyDraft(next);
+    applyDraft({ ...next, emailSubscribers });
     setEditorSaveStatus('Restored · save to keep it');
-  }, [applyDraft]);
+  }, [applyDraft, emailSubscribers]);
 
   const [showImportModal, setShowImportModal] = useState(false);
   const [importUrl, setImportUrl] = useState("");
@@ -451,6 +454,7 @@ export default function EditorForm({
     customAuthor,
     isPremium,
     showDonateCta,
+    emailSubscribers,
     isAmerica250,
     isBreaking,
     breakingHours: isBreaking ? breakingHours || 24 : null,
@@ -833,6 +837,14 @@ export default function EditorForm({
                 label="Ask for donations"
                 description="Show donate blurbs on this article. On by default; turn off for sensitive stories."
               />
+              <div style={{ marginTop: '0.85rem' }}>
+                <ToggleSwitch
+                  checked={emailSubscribers}
+                  onChange={setEmailSubscribers}
+                  label="Email subscribers when published"
+                  description="On by default. Turn off to skip the subscriber list. The author notice still sends."
+                />
+              </div>
             </div>
 
             {activeTab === 'settings' && (

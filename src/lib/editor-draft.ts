@@ -21,6 +21,8 @@ export type EditorDraft = {
   customAuthor: string;
   isPremium: boolean;
   showDonateCta: boolean;
+  /** False skips the subscriber list email when the story publishes. */
+  emailSubscribers: boolean;
   isAmerica250: boolean;
   isBreaking: boolean;
   breakingHours: number | '';
@@ -70,6 +72,7 @@ export function draftsEqual(a: EditorDraft, b: EditorDraft): boolean {
     a.customAuthor === b.customAuthor &&
     a.isPremium === b.isPremium &&
     a.showDonateCta === b.showDonateCta &&
+    (a.emailSubscribers !== false) === (b.emailSubscribers !== false) &&
     a.isAmerica250 === b.isAmerica250 &&
     a.isBreaking === b.isBreaking &&
     a.breakingHours === b.breakingHours &&

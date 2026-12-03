@@ -11,13 +11,14 @@ export type SubscriberRow = {
   wantsCampus: boolean;
   wantsPolitics: boolean;
   wantsFaith: boolean;
+  wantsSports: boolean;
   wantsOpinion: boolean;
   wantsVideos: boolean;
   createdAt: string;
 };
 
 type SortKey = 'createdAt' | 'email';
-type TopicFilter = 'all' | 'news' | 'campus' | 'politics' | 'faith' | 'opinion' | 'videos';
+type TopicFilter = 'all' | 'news' | 'campus' | 'politics' | 'faith' | 'sports' | 'opinion' | 'videos';
 type StatusFilter = 'all' | 'active' | 'inactive';
 
 export default function SubscribersManager({
@@ -41,6 +42,7 @@ export default function SubscribersManager({
     if (topic === 'campus') rows = rows.filter((r) => r.wantsCampus);
     if (topic === 'politics') rows = rows.filter((r) => r.wantsPolitics);
     if (topic === 'faith') rows = rows.filter((r) => r.wantsFaith);
+    if (topic === 'sports') rows = rows.filter((r) => r.wantsSports);
     if (topic === 'opinion') rows = rows.filter((r) => r.wantsOpinion);
     if (topic === 'videos') rows = rows.filter((r) => r.wantsVideos);
 
@@ -95,6 +97,7 @@ export default function SubscribersManager({
               ['campus', 'Campus'],
               ['politics', 'Politics'],
               ['faith', 'Faith'],
+              ['sports', 'Sports'],
               ['opinion', 'Opinion'],
               ['videos', 'Videos'],
             ] as const
@@ -187,6 +190,7 @@ export default function SubscribersManager({
                   <th>Campus</th>
                   <th>Politics</th>
                   <th>Faith</th>
+                  <th>Sports</th>
                   <th>Opinion</th>
                   <th>Videos</th>
                   <th>Status</th>
@@ -203,6 +207,7 @@ export default function SubscribersManager({
                     <td>{sub.wantsCampus ? '✓' : '—'}</td>
                     <td>{sub.wantsPolitics ? '✓' : '—'}</td>
                     <td>{sub.wantsFaith ? '✓' : '—'}</td>
+                    <td>{sub.wantsSports ? '✓' : '—'}</td>
                     <td>{sub.wantsOpinion ? '✓' : '—'}</td>
                     <td>{sub.wantsVideos ? '✓' : '—'}</td>
                     <td>

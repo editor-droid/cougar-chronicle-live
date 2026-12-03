@@ -101,7 +101,27 @@ async function listSegmentEmails(resend: Resend, segmentId: string): Promise<Map
   return current;
 }
 
-async function addToSegment(resend: Resend, email: string, segmentId: string): Promise<boolean> {
+async function ensurePreferenceProperties(resend: Resend) {
+  for (const key of ['prefs_url', 'unsub_url'] as const) {
+    const created = await withRateLimit(() =>
+      resend.contactProperties.create({
+        key,
+        type: 'string',
+        fallbackValue: 'https://thecougarchronicle.com/email-preferences',
+      }),
+    );
+    if (created.error && !/exist/i.test(created.error.message || '')) {
+      console.error('[marketing] contact property', key, created.error.name);
+    }
+  }
+}
+
+async function addToSegment(
+  resend: Resend,
+  email: string,
+  segmentId: string,
+  properties?: Record<string, string | number | null>,
+): Promise<boolean> {
   const added = await withRateLimit(() => resend.contacts.segments.add({ email, segmentId }));
   if (!added.error) return true;
   if (added.error.name !== 'not_found') {
@@ -113,6 +133,7 @@ async function addToSegment(resend: Resend, email: string, segmentId: string): P
       email,
       unsubscribed: false,
       segments: [{ id: segmentId }],
+      ...(properties ? { properties } : {}),
     })
   );
   if (!created.error) return true;
@@ -132,6 +153,8 @@ export async function sendMarketingBroadcast(opts: {
   name: string;
   previewText?: string;
   idempotencyKey: string;
+  /** Lowercased email → Resend contact properties (signed preference URLs). */
+  contactProperties?: ReadonlyMap<string, Record<string, string>>;
 }): Promise<MarketingSendResult> {
   const desired = new Map<string, string>();
   for (const raw of opts.emails) {
@@ -145,6 +168,17 @@ export async function sendMarketingBroadcast(opts: {
   try {
     const segmentId = await ensureSegmentId(resend, opts.segmentName);
     const current = await listSegmentEmails(resend, segmentId);
+
+    if (opts.contactProperties && opts.contactProperties.size > 0) {
+      await ensurePreferenceProperties(resend);
+      const propertyRows = [...opts.contactProperties.entries()];
+      await mapPool(propertyRows, 4, async ([email, properties]) => {
+        const updated = await withRateLimit(() => resend.contacts.update({ email, properties }));
+        if (updated.error && updated.error.name !== 'not_found') {
+          console.error('[marketing] contact properties', updated.error.name);
+        }
+      });
+    }
 
     const remove: string[] = [];
     for (const [key, email] of current) {
@@ -172,7 +206,8 @@ export async function sendMarketingBroadcast(opts: {
 
     let added = 0;
     await mapPool(add, 4, async (email) => {
-      if (await addToSegment(resend, email, segmentId)) added += 1;
+      const properties = opts.contactProperties?.get(email.toLowerCase());
+      if (await addToSegment(resend, email, segmentId, properties)) added += 1;
     });
 
     const recipients = current.size - remove.length + added;

@@ -3,6 +3,7 @@ import { authConfig } from './auth.config';
 import { PrismaAdapter } from '@auth/prisma-adapter';
 import prisma from '@/lib/prisma';
 import CredentialsProvider from 'next-auth/providers/credentials';
+import { userForLoginToken } from '@/lib/login-link-db';
 import GoogleProvider from 'next-auth/providers/google';
 import bcrypt from 'bcryptjs';
 import { getClientIp, rateLimit } from '@/lib/rate-limit';
@@ -152,6 +153,20 @@ export const { auth, signIn, signOut, handlers } = NextAuth({
 
         return user;
       }
-    })
+    }),
+    CredentialsProvider({
+      id: 'email-link',
+      name: 'Email link',
+      credentials: {
+        token: { label: 'Token', type: 'text' },
+      },
+      async authorize(credentials) {
+        const token = typeof credentials?.token === 'string' ? credentials.token : '';
+        if (!token) return null;
+        const user = await userForLoginToken(token);
+        if (!user?.email) return null;
+        return user;
+      },
+    }),
   ],
 });

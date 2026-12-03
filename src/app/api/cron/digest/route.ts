@@ -11,6 +11,7 @@ import {
 } from '@/lib/email';
 import { segmentNameForDigest } from '@/lib/marketing-segments';
 import { sendMarketingBroadcast } from '@/lib/resend-marketing';
+import { contactPropertiesForSubscribers } from '@/lib/email-tokens';
 import { digestAudienceMask, subscriberMatchesPost } from '@/lib/subscriber-prefs';
 import { emailVideoThumbnailUrl } from '@/lib/videos';
 import { isCronAuthorized } from '@/lib/cron-auth';
@@ -48,11 +49,14 @@ export async function GET(request: Request) {
     const subscribers = await prisma.subscriber.findMany({
       where: { isActive: true, wantsDigest: true },
       select: {
+        id: true,
         email: true,
+        tokenVersion: true,
         wantsNews: true,
         wantsCampus: true,
         wantsPolitics: true,
         wantsFaith: true,
+        wantsSports: true,
         wantsOpinion: true,
         wantsVideos: true,
       },
@@ -139,6 +143,7 @@ export async function GET(request: Request) {
       const result = await sendMarketingBroadcast({
         segmentName: segmentNameForDigest(mask),
         emails: subs.map((s) => s.email),
+        contactProperties: contactPropertiesForSubscribers(subs, origin),
         subject: 'This week at The Cougar Chronicle',
         html,
         name: `Weekly digest ${day} ${mask}`,
