@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { MEMBERSHIP_CHECKOUT_LABEL } from '@/lib/membership-constants';
 
 export default function MembershipCheckoutButton({
-  label = 'Become a Member — $48/year',
+  label = MEMBERSHIP_CHECKOUT_LABEL,
   className = 'btn btn-primary font-sans',
   style,
 }: {

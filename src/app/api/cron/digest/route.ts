@@ -4,9 +4,7 @@ import { getArticleUrl } from '@/lib/routes';
 import {
   isMarketingConfigured,
   isValidEmail,
-  newsletterDonateHtml,
-  newsletterEmailFooter,
-  newsletterStoryRowHtml,
+  renderDigestEmailHtml,
   withUtm,
 } from '@/lib/email';
 import { segmentNameForDigest } from '@/lib/marketing-segments';
@@ -86,59 +84,31 @@ export async function GET(request: Request) {
       const vidList = sample.wantsVideos ? videos : [];
       if (filtered.length === 0 && vidList.length === 0) continue;
 
-      const postHtml = filtered
-        .map((p) => {
-          const href = withUtm(`${origin}${getArticleUrl(p)}`, {
+      const html = renderDigestEmailHtml({
+        origin,
+        posts: filtered.map((p) => ({
+          href: withUtm(`${origin}${getArticleUrl(p)}`, {
             source: 'newsletter',
             medium: 'email',
             campaign: 'weekly-digest',
-          });
-          return newsletterStoryRowHtml({
-            href,
-            title: p.title,
-            meta: `${p.category}${p.isBreaking ? ' · Breaking' : ''}`,
-            imageSrc: p.imageUrl,
-            imageAlt: p.featuredImageAlt || p.title,
-            origin,
-          });
-        })
-        .join('');
-
-      const videoHtml =
-        vidList.length > 0
-          ? `<h3 style="color:#1B2253;font-family:Georgia,serif;margin:8px 0 16px 0;">Videos</h3>${vidList
-              .map((v) => {
-                const href = withUtm(`${origin}/videos/${v.slug}`, {
-                  source: 'newsletter',
-                  medium: 'email',
-                  campaign: 'weekly-digest',
-                });
-                return newsletterStoryRowHtml({
-                  href,
-                  title: v.title,
-                  meta: 'Video',
-                  imageSrc: emailVideoThumbnailUrl(v),
-                  imageAlt: v.title,
-                  origin,
-                });
-              })
-              .join('')}`
-          : '';
-
-      const html = `
-        <div style="font-family:sans-serif;max-width:600px;margin:0 auto;color:#1A1A1A;">
-          <div style="text-align:center;margin-bottom:24px;">
-            <h1 style="color:#1B2253;font-family:Georgia,serif;font-size:28px;letter-spacing:-0.04em;text-transform:uppercase;">The Cougar Chronicle</h1>
-            <p style="color:#6B7280;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;">Weekly Digest</p>
-          </div>
-          <p style="font-size:16px;line-height:1.5;color:#444;">Here is what we published this week.</p>
-          ${filtered.length ? `<div style="margin:24px 0;">${postHtml}</div>` : ''}
-          ${videoHtml}
-          ${newsletterDonateHtml({ origin, campaign: 'newsletter-donate', sourceDetail: 'weekly-digest' })}
-          <p style="margin-top:28px;"><a href="${origin}/membership?utm_source=newsletter&utm_medium=email&utm_campaign=weekly-digest" style="display:inline-block;background:#1B2253;color:#fff;padding:12px 20px;border-radius:4px;text-decoration:none;font-weight:bold;">Become a Member — $48/year</a></p>
-          ${newsletterEmailFooter(origin)}
-        </div>
-      `;
+          }),
+          title: p.title,
+          meta: `${p.category}${p.isBreaking ? ' · Breaking' : ''}`,
+          imageSrc: p.imageUrl,
+          imageAlt: p.featuredImageAlt || p.title,
+        })),
+        videos: vidList.map((v) => ({
+          href: withUtm(`${origin}/videos/${v.slug}`, {
+            source: 'newsletter',
+            medium: 'email',
+            campaign: 'weekly-digest',
+          }),
+          title: v.title,
+          meta: 'Video',
+          imageSrc: emailVideoThumbnailUrl(v),
+          imageAlt: v.title,
+        })),
+      });
 
       const result = await sendMarketingBroadcast({
         segmentName: segmentNameForDigest(mask),

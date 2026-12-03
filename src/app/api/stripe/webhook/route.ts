@@ -2,7 +2,7 @@ import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import prisma from '@/lib/prisma';
-import { sendOneEmail } from '@/lib/email';
+import { articlePurchaseEmailHtml, sendOneEmail } from '@/lib/email';
 import { sendGa4Purchase } from '@/lib/ga-mp';
 
 export async function POST(req: Request) {
@@ -210,7 +210,7 @@ export async function POST(req: Request) {
           const sent = await sendOneEmail({
             to: customerEmail,
             subject: 'Here is your premium article',
-            html: `<p>Thank you for purchasing this article!</p><p><a href="${articleLink}">Read your article</a></p>`,
+            html: articlePurchaseEmailHtml(articleLink),
           });
           if (!sent.ok) console.error('Article purchase email failed', sent.error);
         } catch (e) {
