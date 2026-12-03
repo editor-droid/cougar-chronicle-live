@@ -11,8 +11,6 @@ import {
   emailHashMatches,
   emailTokenSecret,
   LOGIN_LINK_TTL_MS,
-  PREFS_LINK_TTL_MS,
-  preferencePageUrl,
   signEmailToken,
   verifyEmailToken,
 } from '@/lib/email-tokens';
@@ -106,35 +104,10 @@ export async function openAccountLink(formData: FormData) {
     }
   }
 
-  const user = await prisma.user.findFirst({
-    where: { email: { equals: row.email, mode: 'insensitive' }, archivedAt: null },
-    select: { id: true },
-  });
-  if (user) {
-    try {
-      await signIn('email-link', { token, redirectTo: '/account' });
-    } catch (error) {
-      if (error instanceof AuthError) redirect('/view-account?error=invalid');
-      throw error;
-    }
-    return;
+  try {
+    await signIn('email-link', { token, redirectTo: '/account' });
+  } catch (error) {
+    if (error instanceof AuthError) redirect('/view-account?error=invalid');
+    throw error;
   }
-
-  const claimed = await claimLoginToken(token);
-  if (!claimed) redirect('/view-account?error=invalid');
-  if (verified.subscriberId) {
-    const subscriber = await prisma.subscriber.findUnique({ where: { id: verified.subscriberId } });
-    if (subscriber && subscriber.tokenVersion === verified.tokenVersion) {
-      const prefs = signEmailToken({
-        purpose: 'prefs',
-        subscriberId: subscriber.id,
-        tokenVersion: subscriber.tokenVersion,
-        email: subscriber.email,
-        secret,
-        ttlMs: PREFS_LINK_TTL_MS,
-      });
-      if (prefs) redirect(preferencePageUrl(configuredSiteOrigin(), prefs));
-    }
-  }
-  redirect('/email-preferences');
 }
