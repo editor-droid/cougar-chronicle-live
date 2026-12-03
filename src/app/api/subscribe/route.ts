@@ -4,12 +4,12 @@ import { getArticleUrl } from '@/lib/routes';
 import prisma from '@/lib/prisma';
 import { getClientIp, rateLimit } from '@/lib/rate-limit';
 import {
-  escapeEmailHtml,
   getResend,
   isResendConfigured,
   isValidEmail,
   NEWSLETTER_FROM,
   newsletterHeroImageHtml,
+  renderWelcomeEmailHtml,
   sendOneEmail,
 } from '@/lib/email';
 import {
@@ -180,13 +180,13 @@ export async function POST(req: Request) {
               ttlMs: LONG_LINK_TTL_MS,
             })
           : null;
-      const prefsUrl = escapeEmailHtml(
-        prefsToken ? preferencePageUrl(origin, prefsToken) : `${origin}/email-preferences`,
-      );
-      const unsubUrl = escapeEmailHtml(
-        unsubToken ? preferencePageUrl(origin, unsubToken) : `${origin}/email-preferences`,
-      );
-      const accountUrl = escapeEmailHtml(`${origin}/view-account`);
+      const prefsUrl = prefsToken
+        ? preferencePageUrl(origin, prefsToken)
+        : `${origin}/email-preferences`;
+      const unsubUrl = unsubToken
+        ? preferencePageUrl(origin, unsubToken)
+        : `${origin}/email-preferences`;
+      const accountUrl = `${origin}/view-account`;
       const greeting = name ? `Hi ${name},` : 'Hello,';
 
       let recentPostsHtml = '';
@@ -228,34 +228,14 @@ export async function POST(req: Request) {
         from: NEWSLETTER_FROM,
         to: email,
         subject: 'Welcome to The Cougar Chronicle',
-        html: `
-          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
-            <div style="background-color: #1e2b4d; padding: 30px 20px; text-align: center;">
-              <h1 style="color: #ffffff; font-family: 'Cormorant Garamond', Georgia, serif; margin: 0; font-size: 28px; font-weight: 400; letter-spacing: 0.5px;">The Cougar Chronicle</h1>
-              <p style="color: #94a3b8; margin: 5px 0 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">Conservative News & Opinion</p>
-            </div>
-            <div style="padding: 30px 20px;">
-              <h2 style="color: #0f172a; font-family: Georgia, serif; font-size: 22px; margin-top: 0;">Welcome to The Cougar Chronicle</h2>
-              <p style="color: #334155; font-size: 16px; line-height: 1.6;">${greeting}</p>
-              <p style="color: #334155; font-size: 16px; line-height: 1.6;">Thank you for subscribing to The Cougar Chronicle. You've joined a growing community dedicated to faithful, conservative reporting at BYU.</p>
-              ${recentPostsHtml}
-              <div style="margin-top: 30px; background-color: #f8fafc; padding: 20px; border-radius: 6px; text-align: center;">
-                <p style="color: #334155; font-size: 14px; margin: 0;"><strong>Support our mission:</strong> We rely on readers like you to keep independent journalism alive on campus.</p>
-                <a href="${origin}/donate" style="display: inline-block; background-color: #1e2b4d; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 4px; font-weight: bold; margin-top: 15px; font-size: 14px;">Donate Today</a>
-              </div>
-            </div>
-            <div style="background-color: #f1f5f9; padding: 20px; text-align: center; border-top: 1px solid #e2e8f0;">
-              <p style="font-size: 12px; color: #64748b; margin: 0 0 10px 0;">&copy; ${new Date().getFullYear()} The Cougar Chronicle. All rights reserved.</p>
-              <p style="font-size: 12px; color: #64748b; margin: 0;">
-                <a href="${prefsUrl}" style="color: #1e2b4d; text-decoration: underline;">Update preferences</a>
-                &nbsp;·&nbsp;
-                <a href="${unsubUrl}" style="color: #1e2b4d; text-decoration: underline;">Unsubscribe</a>
-                &nbsp;·&nbsp;
-                <a href="${accountUrl}" style="color: #1e2b4d; text-decoration: underline;">View account</a>
-              </p>
-            </div>
-          </div>
-        `,
+        html: renderWelcomeEmailHtml({
+          origin,
+          greeting,
+          recentPostsHtml,
+          prefsUrl,
+          unsubscribeUrl: unsubUrl,
+          accountUrl,
+        }),
       });
 
       if (!emailRes.ok) {

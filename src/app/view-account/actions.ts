@@ -5,7 +5,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { signIn } from '@/auth';
 import prisma from '@/lib/prisma';
-import { escapeEmailHtml, isValidEmail, sendOneEmail } from '@/lib/email';
+import { accountSignInEmailHtml, isValidEmail, sendOneEmail } from '@/lib/email';
 import { accountLinkPlan, emailLinkRequestAllowed } from '@/lib/email-link-ack';
 import {
   emailHashMatches,
@@ -61,18 +61,10 @@ export async function requestAccountLink(formData: FormData) {
           },
         });
         const url = `${configuredSiteOrigin()}/view-account/open?token=${encodeURIComponent(token)}`;
-        const href = escapeEmailHtml(url);
         await sendOneEmail({
           to: address,
           subject: 'Your Cougar Chronicle sign-in link',
-          html: `
-            <div style="font-family: sans-serif; max-width: 560px; margin: 0 auto; color: #1A1A1A;">
-              <h1 style="color: #1B2253; font-family: Georgia, serif; font-size: 28px;">The Cougar Chronicle</h1>
-              <p>This sign-in link expires in 15 minutes and works once. Open it, then choose Continue.</p>
-              <p><a href="${href}" style="display: inline-block; background: #1B2253; color: #fff; text-decoration: none; padding: 12px 20px; border-radius: 4px; font-weight: bold;">Continue</a></p>
-              <p style="font-size: 12px; color: #666;">If you did not ask for this, you can ignore it.</p>
-            </div>
-          `,
+          html: accountSignInEmailHtml(url),
         });
       }
     }

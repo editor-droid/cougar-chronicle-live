@@ -3,7 +3,7 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import prisma from '@/lib/prisma';
-import { escapeEmailHtml, isValidEmail, sendOneEmail } from '@/lib/email';
+import { isValidEmail, preferenceLinkEmailHtml, sendOneEmail } from '@/lib/email';
 import { emailLinkRequestAllowed, preferenceLinkPlan } from '@/lib/email-link-ack';
 import {
   emailTokenSecret,
@@ -17,18 +17,6 @@ import { getClientIp } from '@/lib/rate-limit';
 import { configuredSiteOrigin } from '@/lib/site-origin';
 import { findSubscriberByEmail, saveSubscriberPreferences, unsubscribeSubscriber } from '@/lib/subscriber-admin';
 import { prefsFromForm } from '@/lib/subscriber-prefs';
-
-function preferenceMail(url: string): string {
-  const href = escapeEmailHtml(url);
-  return `
-    <div style="font-family: sans-serif; max-width: 560px; margin: 0 auto; color: #1A1A1A;">
-      <h1 style="color: #1B2253; font-family: Georgia, serif; font-size: 28px;">The Cougar Chronicle</h1>
-      <p>Use the link below to choose which emails you get. It expires in 7 days.</p>
-      <p><a href="${href}" style="display: inline-block; background: #1B2253; color: #fff; text-decoration: none; padding: 12px 20px; border-radius: 4px; font-weight: bold;">Update preferences</a></p>
-      <p style="font-size: 12px; color: #666;">If you did not ask for this, you can ignore it.</p>
-    </div>
-  `;
-}
 
 export async function requestPreferenceLink(formData: FormData) {
   const email = String(formData.get('email') || '').trim().toLowerCase();
@@ -61,7 +49,7 @@ export async function requestPreferenceLink(formData: FormData) {
         await sendOneEmail({
           to: subscriber.email,
           subject: 'Your Cougar Chronicle email preferences',
-          html: preferenceMail(url),
+          html: preferenceLinkEmailHtml(url),
         });
       }
     }

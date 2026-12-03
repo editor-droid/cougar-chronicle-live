@@ -2,6 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { auth } from '@/auth';
 import MembershipCheckoutButton from '@/components/MembershipCheckoutButton';
+import {
+  MEMBERSHIP_ANNUAL_DOLLARS,
+  MEMBERSHIP_BENEFITS,
+  MEMBERSHIP_PRICE_NOTE,
+} from '@/lib/membership-constants';
 
 export const metadata: Metadata = {
   title: 'Become a Member',
@@ -14,14 +19,6 @@ export const metadata: Metadata = {
     images: [{ url: '/default-og.png', width: 1200, height: 630 }],
   },
 };
-
-const benefits = [
-  'Unlimited access to every premium digital article, all year',
-  'Annual Print Volume PDF the day it drops (one Volume per year)',
-  'Three gift unlocks to share premium stories with friends',
-  'Support independent student journalism — reader-funded, no ads driving coverage',
-  'Member status on your account; cancel anytime through Stripe',
-];
 
 export default async function MembershipPage({
   searchParams,
@@ -83,13 +80,13 @@ export default async function MembershipPage({
         }}
       >
         <p className="font-serif" style={{ fontSize: '2.5rem', color: 'var(--primary)', margin: '0 0 0.25rem' }}>
-          $48
+          ${MEMBERSHIP_ANNUAL_DOLLARS}
           <span className="font-sans" style={{ fontSize: '1rem', fontWeight: 500, color: 'var(--muted)' }}>
             /year
           </span>
         </p>
         <p className="font-sans text-sm text-muted" style={{ marginBottom: '1.5rem' }}>
-          About $4/month · Cancel anytime
+          {MEMBERSHIP_PRICE_NOTE}
         </p>
 
         {isMember ? (
@@ -118,7 +115,7 @@ export default async function MembershipPage({
           What you get
         </h2>
         <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          {benefits.map((b) => (
+          {MEMBERSHIP_BENEFITS.map((b) => (
             <li
               key={b}
               className="font-sans"

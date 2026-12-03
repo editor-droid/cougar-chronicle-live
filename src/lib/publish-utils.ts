@@ -2,14 +2,14 @@ import prisma from '@/lib/prisma';
 import { getArticleUrl } from '@/lib/routes';
 import { sendPushNotification, topicsForPost } from './push';
 import {
-  escapeEmailHtml,
+  authorPublicationNoticeHtml,
   isMarketingConfigured,
   isResendConfigured,
   isValidEmail,
-  newsletterDonateHtml,
-  newsletterEmailFooter,
   newsletterHeroImageHtml,
   newsletterStoryRowHtml,
+  renderPostBroadcastEmailHtml,
+  renderVideoBroadcastEmailHtml,
   sendOneEmail,
   withUtm,
 } from './email';
@@ -27,7 +27,7 @@ export async function broadcastPostPublication(
 
   if (post.author?.email && !options?.skipAuthorEmail) {
     const subject = `Your post is now live: ${post.title}`;
-    const html = `<p>Congratulations! Your post "<strong>${post.title}</strong>" has been published.</p><p><a href="https://thecougarchronicle.com${getArticleUrl(post)}">View it live here</a></p>`;
+    const html = authorPublicationNoticeHtml(post.title, getArticleUrl(post));
 
     console.log(`\n[EMAIL] Publication → ${post.author.email}: ${subject}\n`);
 
@@ -133,44 +133,20 @@ export async function broadcastPostPublication(
           alt: post.featuredImageAlt || post.title,
           origin,
         });
-        const titleHtml = escapeEmailHtml(post.title);
-        const bylineHtml = escapeEmailHtml(post.author?.name || post.customAuthor || 'Staff');
-        const excerptHtml = escapeEmailHtml(excerpt);
-        const articleHrefAttr = escapeEmailHtml(articleHref);
-        const donateHtml =
-          post.showDonateCta === false
-            ? ''
-            : newsletterDonateHtml({
-                origin,
-                campaign: 'newsletter-donate',
-                sourceDetail: post.slug,
-              });
         const subject = `${subjectPrefix}: ${post.title}`;
-        const html = `
-      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #1A1A1A;">
-        <div style="text-align: center; margin-bottom: 30px;">
-          <h1 style="color: #1B2253; font-family: Georgia, serif; font-size: 32px; letter-spacing: -0.05em; text-transform: uppercase;">The Cougar Chronicle</h1>
-        </div>
-        ${
-          post.isBreaking
-            ? `<p style="color: #b91c1c; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.05em;">Breaking</p>`
-            : post.isAmerica250
-              ? `<p style="color: #6B7280; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.05em;">America 250</p>`
-              : ''
-        }
-        <h2 style="font-family: Georgia, serif; font-size: 24px; color: #1A1A1A; line-height: 1.3;">
-          <a href="${articleHrefAttr}" style="color: #1A1A1A; text-decoration: none;">${titleHtml}</a>
-        </h2>
-        <p style="color: #6B7280; font-size: 14px; font-weight: bold; text-transform: uppercase;">By ${bylineHtml}</p>
-        ${heroHtml}
-        <p style="font-size: 16px; line-height: 1.6; color: #444;">${excerptHtml}</p>
-        <div style="margin-top: 25px;">
-          <a href="${articleHrefAttr}" style="display: inline-block; background-color: #1B2253; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 4px; font-weight: bold;">Read Full Article</a>
-        </div>
-        ${pastPostsHtml}
-        ${donateHtml}
-        ${newsletterEmailFooter(origin)}
-      </div>`;
+        const html = renderPostBroadcastEmailHtml({
+          origin,
+          title: post.title,
+          byline: post.author?.name || post.customAuthor || 'Staff',
+          excerpt,
+          articleHref,
+          heroHtml,
+          pastPostsHtml,
+          isBreaking: post.isBreaking,
+          isAmerica250: post.isAmerica250,
+          showDonateCta: post.showDonateCta !== false,
+          slug: post.slug,
+        });
         const sent = await sendMarketingBroadcast({
           segmentName: segmentNameForPost(post),
           emails,
@@ -239,27 +215,15 @@ export async function broadcastVideoPublication(video: {
           alt: video.title,
           origin,
         });
-        const titleHtml = escapeEmailHtml(video.title);
-        const excerptHtml = escapeEmailHtml(excerpt);
-        const videoHrefAttr = escapeEmailHtml(videoHref);
         const subject = `New Video: ${video.title}`;
-        const html = `
-      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #1A1A1A;">
-        <div style="text-align: center; margin-bottom: 30px;">
-          <h1 style="color: #1B2253; font-family: Georgia, serif; font-size: 32px; letter-spacing: -0.05em; text-transform: uppercase;">The Cougar Chronicle</h1>
-        </div>
-        <p style="color: #6B7280; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.05em;">New Video</p>
-        <h2 style="font-family: Georgia, serif; font-size: 24px; color: #1A1A1A; line-height: 1.3;">
-          <a href="${videoHrefAttr}" style="color: #1A1A1A; text-decoration: none;">${titleHtml}</a>
-        </h2>
-        ${thumbHtml}
-        <p style="font-size: 16px; line-height: 1.6; color: #444;">${excerptHtml}</p>
-        <div style="margin-top: 25px;">
-          <a href="${videoHrefAttr}" style="display: inline-block; background-color: #1B2253; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 4px; font-weight: bold;">Watch Video</a>
-        </div>
-        ${newsletterDonateHtml({ origin, campaign: 'newsletter-donate', sourceDetail: video.slug })}
-        ${newsletterEmailFooter(origin)}
-      </div>`;
+        const html = renderVideoBroadcastEmailHtml({
+          origin,
+          title: video.title,
+          excerpt,
+          videoHref,
+          thumbHtml,
+          slug: video.slug,
+        });
         const sent = await sendMarketingBroadcast({
           segmentName: VIDEO_SEGMENT_NAME,
           emails,

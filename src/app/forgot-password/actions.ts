@@ -4,7 +4,7 @@ import { randomBytes } from 'crypto';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import prisma from '@/lib/prisma';
-import { sendOneEmail } from '@/lib/email';
+import { passwordResetEmailHtml, sendOneEmail } from '@/lib/email';
 import { forgotPasswordAllowed } from '@/lib/forgot-password-limit';
 import { getClientIp } from '@/lib/rate-limit';
 
@@ -57,16 +57,7 @@ export async function requestPasswordReset(formData: FormData) {
         from: 'The Cougar Chronicle <noreply@updates.thecougarchronicle.com>',
         to: identifier,
         subject: 'Reset your password - The Cougar Chronicle',
-        html: `
-          <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 5px;">
-            <h2 style="color: #1B2253;">Password Reset Request</h2>
-            <p>We received a request to reset the password for your Cougar Chronicle account.</p>
-            <p>Click the secure link below to choose a new password. This link will expire in 1 hour.</p>
-            <a href="${resetUrl}" style="display: inline-block; padding: 10px 20px; background-color: #1B2253; color: white; text-decoration: none; border-radius: 5px; margin-top: 15px;">Reset My Password</a>
-            <p style="margin-top: 25px; font-size: 12px; color: #666;">If the button doesn't work, copy and paste this link into your browser:<br/>${resetUrl}</p>
-            <p style="margin-top: 25px; font-size: 12px; color: #666;">If you did not request this, please ignore this email.</p>
-          </div>
-        `,
+        html: passwordResetEmailHtml(resetUrl),
       });
     }
   }
