@@ -1,4 +1,4 @@
-import { HOT_REVALIDATE_SECONDS } from './constants';
+import { espnWebMirror, HOT_REVALIDATE_SECONDS } from './constants';
 
 const ESPN_HEADERS = {
   'User-Agent':
@@ -16,10 +16,23 @@ export function toHttps(url: string): string {
   return url.replace(/^http:\/\//i, 'https://');
 }
 
+async function requestJson(href: string, store: boolean): Promise<unknown> {
+  const response = await fetch(href, {
+    headers: ESPN_HEADERS,
+    signal: AbortSignal.timeout(8000),
+    ...(store
+      ? { next: { revalidate: HOT_REVALIDATE_SECONDS, tags: ['byu-scores'] } }
+      : { cache: 'no-store' as const }),
+  });
+  if (!response.ok) throw new Error(`ESPN ${response.status}`);
+  return response.json();
+}
+
 /**
  * Server-side ESPN fetch. A bare request 403s, so every call sends a browser
- * User-Agent plus Origin/Referer. The last good body for each URL stays in
- * memory and is returned with `ctx.stale` if ESPN fails.
+ * User-Agent plus Origin/Referer. A site.api failure is retried once on
+ * site.web.api (same path). The last good body for each URL stays in memory
+ * and is returned with `ctx.stale` only after that retry fails.
  */
 export async function espnJson(
   url: string,
@@ -29,15 +42,18 @@ export async function espnJson(
   const href = toHttps(url);
   const store = options?.store !== false;
   try {
-    const response = await fetch(href, {
-      headers: ESPN_HEADERS,
-      signal: AbortSignal.timeout(8000),
-      ...(store
-        ? { next: { revalidate: HOT_REVALIDATE_SECONDS, tags: ['byu-scores'] } }
-        : { cache: 'no-store' as const }),
-    });
-    if (!response.ok) throw new Error(`ESPN ${response.status}`);
-    const body: unknown = await response.json();
+    let body: unknown;
+    try {
+      body = await requestJson(href, store);
+    } catch (error) {
+      const mirror = espnWebMirror(href);
+      if (!mirror) throw error;
+      try {
+        body = await requestJson(mirror, store);
+      } catch {
+        throw error;
+      }
+    }
     lastGood.set(href, body);
     return body;
   } catch (error) {

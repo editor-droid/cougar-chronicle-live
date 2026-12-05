@@ -3,11 +3,10 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { preferredSport } from '@/lib/scores/assemble';
+import { completeScores, pollDelayMs, type ShownScores } from '@/lib/scores/browser-scores';
 import { formatDenver, formatLiveStatus, formatPlace, formatResult } from '@/lib/scores/format';
 import { gameHref, teamHref } from '@/lib/scores/paths';
-import type { ByuScoresPayload, ScoreGame, SportKey, SportScores } from '@/lib/scores/types';
-
-type ScoresResponse = { show: true } & ByuScoresPayload;
+import type { ScoreGame, SportKey, SportScores } from '@/lib/scores/types';
 
 const TAB_LABEL: Record<SportKey, string> = {
   football: 'Football',
@@ -16,32 +15,15 @@ const TAB_LABEL: Record<SportKey, string> = {
   'womens-soccer': 'Soccer',
 };
 
-function sportsOf(data: ScoresResponse): SportScores[] {
+function sportsOf(data: ShownScores): SportScores[] {
   return [data.football, data.basketball, data.womensBasketball, data.soccer].filter(
     (sport): sport is SportScores => sport != null
   );
 }
 
-function isScoresResponse(value: unknown): value is ScoresResponse {
-  if (!value || typeof value !== 'object') return false;
-  const record = value as {
-    show?: unknown;
-    football?: unknown;
-    basketball?: unknown;
-    womensBasketball?: unknown;
-    soccer?: unknown;
-  };
-  return record.show === true && (
-    record.football != null ||
-    record.basketball != null ||
-    record.womensBasketball != null ||
-    record.soccer != null
-  );
-}
-
 export default function ByuScoresWidget() {
   const [phase, setPhase] = useState<'loading' | 'ready' | 'hidden'>('loading');
-  const [data, setData] = useState<ScoresResponse | null>(null);
+  const [data, setData] = useState<ShownScores | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,18 +31,22 @@ export default function ByuScoresWidget() {
 
     async function load() {
       try {
-        const response = await fetch('/api/scores', { cache: 'no-store' });
-        if (!response.ok) throw new Error('scores unavailable');
-        const json: unknown = await response.json();
+        let json: unknown = { show: false };
+        try {
+          const response = await fetch('/api/scores', { cache: 'no-store' });
+          if (response.ok) json = await response.json();
+        } catch {
+          json = { show: false };
+        }
+        const next = await completeScores(json);
         if (cancelled) return;
-        if (!isScoresResponse(json)) {
+        if (!next) {
           setPhase((current) => (current === 'ready' ? current : 'hidden'));
           return;
         }
-        setData(json);
+        setData(next);
         setPhase('ready');
-        const delay = Math.min(Math.max(json.revalidateSeconds, 30), 20 * 60) * 1000;
-        timer = setTimeout(load, delay);
+        timer = setTimeout(load, pollDelayMs(next));
       } catch {
         if (!cancelled) setPhase((current) => (current === 'ready' ? current : 'hidden'));
       }
@@ -98,7 +84,7 @@ function ScoresSkeleton() {
   );
 }
 
-function ScoresCard({ data }: { data: ScoresResponse }) {
+function ScoresCard({ data }: { data: ShownScores }) {
   const sports = sportsOf(data);
   const initial = preferredSport(sports)?.key ?? sports[0]?.key ?? 'football';
   const [active, setActive] = useState<SportKey>(initial);
