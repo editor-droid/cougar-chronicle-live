@@ -6,7 +6,6 @@ import {
   BYU_WSOC_TEAM_ID,
   COLD_REVALIDATE_SECONDS,
   ESPN_CORE,
-  ESPN_SITE,
   FOOTBALL_PATH,
   HOT_REVALIDATE_SECONDS,
   SCHEDULE_URL,
@@ -14,17 +13,22 @@ import {
   WOMENS_SOCCER_PATH,
 } from './constants';
 import { espnJson, mapPool, toHttps, type FetchCtx } from './espn';
-import { denverYmd, footballSeasonYear } from './format';
+import { footballSeasonYear } from './format';
 import {
-  blankToNull,
   coreEventSchema,
   eventsIndexSchema,
   parseHydratedCoreEvent,
-  parseSiteEvent,
-  scheduleDocumentSchema,
-  scoreboardSchema,
   statusResponseSchema,
 } from './parse';
+import {
+  extraDates,
+  mergeScoreboardEvents,
+  overlaySite,
+  readTeamSchedule,
+  scoreboardEvents,
+  scoreboardUrls,
+  teamScheduleUrl,
+} from './site-board';
 import type { ByuScoresPayload, ScoreGame, SportKey, SportScores } from './types';
 
 const RECENT_MS = 10_000;
@@ -162,16 +166,13 @@ async function loadFootball(now: number): Promise<{ block: SportScores | null; s
     let standing: string | null = null;
     let seasonYear: number | null = footballSeasonYear(new Date(now));
     try {
-      const schedule = await espnJson(
-        `${ESPN_SITE}/${FOOTBALL_PATH}/teams/${BYU_TEAM_ID}/schedule`,
-        ctx
-      );
-      const parsed = scheduleDocumentSchema.safeParse(schedule);
-      if (parsed.success) {
-        record = blankToNull(parsed.data.team?.recordSummary);
-        standing = blankToNull(parsed.data.team?.standingSummary);
-        seasonYear = parsed.data.season?.year ?? seasonYear;
-        games = overlaySite(games, parsed.data.events ?? [], BYU_TEAM_ID);
+      const schedule = await espnJson(teamScheduleUrl(FOOTBALL_PATH, BYU_TEAM_ID), ctx);
+      const read = readTeamSchedule(schedule, BYU_TEAM_ID);
+      if (read.ok) {
+        record = read.record;
+        standing = read.standing;
+        seasonYear = read.seasonYear ?? seasonYear;
+        games = overlaySite(games, read.events, BYU_TEAM_ID);
       }
     } catch {
       ctx.stale = games.length > 0;
@@ -210,16 +211,13 @@ async function loadScheduleSport(
     let record: string | null = null;
     let standing: string | null = null;
     let seasonYear: number | null = null;
-    const schedule = await espnJson(
-      `${ESPN_SITE}/${spec.path}/teams/${spec.teamId}/schedule`,
-      ctx
-    );
-    const parsed = scheduleDocumentSchema.safeParse(schedule);
-    if (parsed.success) {
-      record = blankToNull(parsed.data.team?.recordSummary);
-      standing = blankToNull(parsed.data.team?.standingSummary);
-      seasonYear = parsed.data.season?.year ?? null;
-      games = overlaySite([], parsed.data.events ?? [], spec.teamId);
+    const schedule = await espnJson(teamScheduleUrl(spec.path, spec.teamId), ctx);
+    const read = readTeamSchedule(schedule, spec.teamId);
+    if (read.ok) {
+      record = read.record;
+      standing = read.standing;
+      seasonYear = read.seasonYear;
+      games = read.games;
     }
     games = await mergeScoreboard(games, spec.path, spec.teamId, ctx, now);
     const block = buildSport({
@@ -304,33 +302,6 @@ function sportBlocks(payload: ByuScoresPayload): Array<SportScores | null> {
   return [payload.football, payload.basketball, payload.womensBasketball, payload.soccer];
 }
 
-function overlaySite(games: ScoreGame[], events: unknown[], teamId: string): ScoreGame[] {
-  const byId = new Map(games.map((game) => [game.id, game]));
-  for (const raw of events) {
-    const parsed = parseSiteEvent(raw, { teamId, source: 'event' });
-    if (!parsed) continue;
-    const prev = byId.get(parsed.id);
-    if (!prev) {
-      byId.set(parsed.id, parsed);
-      continue;
-    }
-    byId.set(parsed.id, {
-      ...prev,
-      opponent: parsed.opponent || prev.opponent,
-      opponentAbbrev: parsed.opponentAbbrev || prev.opponentAbbrev,
-      opponentRank: parsed.opponentRank ?? prev.opponentRank,
-      byuRank: parsed.byuRank ?? prev.byuRank,
-      tv: parsed.tv ?? prev.tv,
-      venue: parsed.venue ?? prev.venue,
-      neutral: parsed.neutral || prev.neutral,
-      homeAway: parsed.homeAway,
-      start: prev.start || parsed.start,
-      statBroadcastUrl: parsed.statBroadcastUrl ?? prev.statBroadcastUrl,
-    });
-  }
-  return [...byId.values()];
-}
-
 async function mergeScoreboard(
   games: ScoreGame[],
   sportPath: string,
@@ -338,61 +309,13 @@ async function mergeScoreboard(
   ctx: FetchCtx,
   now: number
 ): Promise<ScoreGame[]> {
-  const dates = extraDates(games, now);
-  // ESPN's default college basketball scoreboard lists only featured games;
-  // groups=50 (all of Division I) is needed to include every BYU game.
-  const all = sportPath.includes('basketball') ? 'groups=50&limit=400' : '';
-  const urls = [
-    `${ESPN_SITE}/${sportPath}/scoreboard${all ? `?${all}` : ''}`,
-    ...dates.map((date) => `${ESPN_SITE}/${sportPath}/scoreboard?dates=${date}${all ? `&${all}` : ''}`),
-  ];
   const events: unknown[] = [];
-  for (const url of urls) {
+  for (const url of scoreboardUrls(sportPath, extraDates(games, now))) {
     try {
-      const json = await espnJson(url, ctx);
-      const parsed = scoreboardSchema.safeParse(json);
-      if (parsed.success && parsed.data.events) events.push(...parsed.data.events);
+      events.push(...scoreboardEvents(await espnJson(url, ctx)));
     } catch {
       /* scoreboard is optional when the schedule already loaded */
     }
   }
-
-  const byId = new Map(games.map((game) => [game.id, game]));
-  for (const raw of events) {
-    const parsed = parseSiteEvent(raw, { teamId, source: 'scoreboard' });
-    if (!parsed) continue;
-    const prev = byId.get(parsed.id);
-    if (!prev) {
-      byId.set(parsed.id, parsed);
-      continue;
-    }
-    byId.set(parsed.id, {
-      ...prev,
-      state: parsed.state,
-      statusText: parsed.statusText || prev.statusText,
-      clock: parsed.clock ?? prev.clock,
-      period: parsed.period ?? prev.period,
-      byuScore: parsed.byuScore ?? prev.byuScore,
-      opponentScore: parsed.opponentScore ?? prev.opponentScore,
-      byuWinner: parsed.byuWinner ?? prev.byuWinner,
-      tv: parsed.tv ?? prev.tv,
-      start: prev.start || parsed.start,
-      statBroadcastUrl: parsed.statBroadcastUrl ?? prev.statBroadcastUrl,
-    });
-  }
-  return [...byId.values()];
-}
-
-function extraDates(games: ScoreGame[], now: number): string[] {
-  const today = denverYmd(new Date(now).toISOString());
-  const dates = new Set<string>();
-  for (const game of games) {
-    if (game.state === 'post') continue;
-    const start = Date.parse(game.start);
-    if (!Number.isFinite(start)) continue;
-    if (start - now > 6 * 60 * 60 * 1000 || now - start > 3 * 60 * 60 * 1000) continue;
-    const ymd = denverYmd(game.start);
-    if (ymd && ymd !== today) dates.add(ymd);
-  }
-  return [...dates];
+  return mergeScoreboardEvents(games, events, teamId);
 }

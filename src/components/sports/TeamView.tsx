@@ -11,11 +11,14 @@ export default function TeamView({
   table,
   season,
   stories,
+  loading = false,
 }: {
   sport: SportScores;
   table: ConferenceTable | null;
   season: SeasonSnapshot;
   stories: LinkedStory[];
+  /** Suppress the empty-schedule line while the browser is still loading ESPN. */
+  loading?: boolean;
 }) {
   const meta = [sport.record, sport.rank ? `#${sport.rank}` : null, sport.standing].filter(Boolean).join(' · ');
 
@@ -35,7 +38,7 @@ export default function TeamView({
       <section>
         <h2 className="font-serif">Schedule and results</h2>
         {sport.games.length === 0 ? (
-          <p className="sports-note">No games on the schedule.</p>
+          loading ? null : <p className="sports-note">No games on the schedule.</p>
         ) : (
           <div className="sports-table-wrap">
             <table className="sports-table">

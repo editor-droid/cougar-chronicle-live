@@ -21,8 +21,17 @@ export const SCHEDULE_URL = {
   'womens-soccer': 'https://byucougars.com/sports/womens-soccer/schedule',
 } as const;
 
-export const ESPN_SITE = 'https://site.api.espn.com/apis/site/v2/sports';
+export const ESPN_SITE_ORIGIN = 'https://site.api.espn.com';
+/** Same paths as site.api; used when that host rejects the server IP. */
+export const ESPN_WEB_ORIGIN = 'https://site.web.api.espn.com';
+export const ESPN_SITE = `${ESPN_SITE_ORIGIN}/apis/site/v2/sports`;
 export const ESPN_CORE = 'https://sports.core.api.espn.com/v2/sports';
+
+/** Swap the site.api host for site.web.api, preserving path and query. */
+export function espnWebMirror(url: string): string | null {
+  if (!url.startsWith(ESPN_SITE_ORIGIN)) return null;
+  return ESPN_WEB_ORIGIN + url.slice(ESPN_SITE_ORIGIN.length);
+}
 
 export const FOOTBALL_PATH = 'football/college-football';
 export const BASKETBALL_PATH = 'basketball/mens-college-basketball';
