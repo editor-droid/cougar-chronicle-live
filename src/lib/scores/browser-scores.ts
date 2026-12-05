@@ -1,5 +1,6 @@
 import { buildSport, chooseRevalidateSeconds } from './assemble';
-import { COLD_REVALIDATE_SECONDS, espnWebMirror, SCHEDULE_URL } from './constants';
+import { COLD_REVALIDATE_SECONDS, SCHEDULE_URL } from './constants';
+import { fetchEspnJson } from './espn-public';
 import { SPORT_SPECS } from './paths';
 import {
   extraDates,
@@ -43,29 +44,22 @@ export function pollDelayMs(data: Pick<ByuScoresPayload, 'revalidateSeconds' | '
   return Math.min(Math.max(seconds, 30), 20 * 60) * 1000;
 }
 
-async function readJson(url: string, fetchFn: typeof fetch): Promise<unknown> {
-  const response = await fetchFn(url, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
-  if (!response.ok) throw new Error(`ESPN ${response.status}`);
-  return response.json();
+export async function browserSportBlock(
+  key: SportKey,
+  options?: { fetch?: typeof fetch; now?: number },
+): Promise<SportScores | null> {
+  const fetchFn = options?.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
+  const now = options?.now ?? Date.now();
+  return loadSportBlock(key, fetchFn, now);
 }
 
-async function fetchEspn(url: string, fetchFn: typeof fetch): Promise<unknown> {
-  try {
-    return await readJson(url, fetchFn);
-  } catch (error) {
-    const mirror = espnWebMirror(url);
-    if (!mirror) throw error;
-    return readJson(mirror, fetchFn);
-  }
-}
-
-async function fetchSportBlock(key: SportKey, fetchFn: typeof fetch, now: number): Promise<SportScores | null> {
+async function loadSportBlock(key: SportKey, fetchFn: typeof fetch, now: number): Promise<SportScores | null> {
   const spec = SPORT_SPECS[key];
-  const schedule = await fetchEspn(teamScheduleUrl(spec.path, spec.teamId), fetchFn);
+  const schedule = await fetchEspnJson(teamScheduleUrl(spec.path, spec.teamId), fetchFn);
   const read = readTeamSchedule(schedule, spec.teamId);
   const boards = await Promise.all(scoreboardUrls(spec.path, extraDates(read.games, now)).map(async (url) => {
     try {
-      return await fetchEspn(url, fetchFn);
+      return await fetchEspnJson(url, fetchFn);
     } catch {
       return null;
     }
@@ -99,7 +93,7 @@ export async function completeScores(
   const fetchFn = options?.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
   const results = await Promise.all(needed.map(async (key) => {
     try {
-      return { key, ok: true as const, block: await fetchSportBlock(key, fetchFn, now) };
+      return { key, ok: true as const, block: await loadSportBlock(key, fetchFn, now) };
     } catch {
       return { key, ok: false as const, block: null };
     }

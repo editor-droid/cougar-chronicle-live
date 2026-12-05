@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import GameView from '@/components/sports/GameView';
+import GamePageClient from '@/components/sports/GamePageClient';
 import { getGamePage } from '@/lib/scores/page-data';
 import { gameHref, isSportKey } from '@/lib/scores/paths';
 import { gameJsonLd, gameSeoDescription, gameSeoTitle, siteOrigin } from '@/lib/scores/seo';
-import { linkedStories } from '@/lib/scores/story-query';
+import { linkedStories, storiesForEventId } from '@/lib/scores/story-query';
 
 export const revalidate = 60;
 
@@ -44,24 +44,26 @@ export default async function GamePage(
   if (!isSportKey(sport) || !/^\d{5,12}$/.test(eventId)) notFound();
 
   const page = await getGamePage(sport, eventId);
-  if (!page) notFound();
-
-  const stories = await linkedStories(page.game);
+  const stories = page ? await linkedStories(page.game) : await storiesForEventId(eventId);
   const path = gameHref(sport, eventId);
-  const jsonLd = gameJsonLd({
-    game: page.game,
-    url: `${siteOrigin()}${path}`,
-    byuRecord: page.summary?.byuRecord ?? page.sport.record,
-    opponentRecord: page.summary?.opponentRecord ?? null,
-  });
+  const jsonLd = page
+    ? gameJsonLd({
+      game: page.game,
+      url: `${siteOrigin()}${path}`,
+      byuRecord: page.summary?.byuRecord ?? page.sport.record,
+      opponentRecord: page.summary?.opponentRecord ?? null,
+    })
+    : null;
 
   return (
     <div className="container" style={{ marginTop: '2rem', marginBottom: '3rem' }}>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
-      />
-      <GameView page={page} stories={stories} />
+      {jsonLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+        />
+      ) : null}
+      <GamePageClient key={`${sport}-${eventId}`} sport={sport} eventId={eventId} page={page} stories={stories} />
     </div>
   );
 }

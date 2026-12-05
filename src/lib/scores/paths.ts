@@ -77,6 +77,10 @@ export function statisticsUrl(sport: SportKey): string {
   return `${ESPN_SITE}/${spec.path}/teams/${spec.teamId}/statistics`;
 }
 
+/**
+ * Core API. site.web.api.espn.com has no twin of this path, so espnJson cannot
+ * retry it there. The host does send Access-Control-Allow-Origin: *.
+ */
 export function leadersUrl(sport: SportKey, seasonYear: number): string {
   const spec = SPORT_SPECS[sport];
   return `${ESPN_CORE}/${spec.coreLeague}/seasons/${seasonYear}/types/2/teams/${spec.teamId}/leaders`;

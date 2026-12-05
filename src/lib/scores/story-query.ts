@@ -37,6 +37,22 @@ const storySelect = {
   espnEventId: true,
 } as const;
 
+/** Stories pinned to an event id. Used when the schedule itself is unavailable. */
+export async function storiesForEventId(eventId: string): Promise<LinkedStory[]> {
+  try {
+    const posts = await prisma.post.findMany({
+      where: { state: 'PUBLISHED', espnEventId: eventId },
+      select: storySelect,
+      orderBy: { publishedAt: 'desc' },
+      take: 12,
+    });
+    return posts.map(toStory);
+  } catch (error) {
+    console.error('[sports] event stories', error instanceof Error ? error.message : 'error');
+    return [];
+  }
+}
+
 export async function linkedStories(game: ScoreGame): Promise<LinkedStory[]> {
   const start = Date.parse(game.start);
   const from = Number.isFinite(start) ? new Date(start - 16 * DAY_MS) : undefined;

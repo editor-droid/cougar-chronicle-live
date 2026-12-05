@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import GameDayAlerts from '@/components/sports/GameDayAlerts';
-import TeamView from '@/components/sports/TeamView';
+import TeamPageClient from '@/components/sports/TeamPageClient';
 import { getByuScores } from '@/lib/scores/get-byu-scores';
 import { getSeasonSnapshot, getStandings, sportBlock } from '@/lib/scores/page-data';
 import type { SportKey } from '@/lib/scores/types';
@@ -45,22 +45,27 @@ export default async function TeamPage({ params }: { params: Promise<{ sport: st
 
   const payload = await getByuScores();
   const block = payload ? sportBlock(payload, sport) : null;
-  if (!payload || !block) notFound();
-
   const otherSports = (['football', 'mens-basketball', 'womens-basketball', 'womens-soccer'] as const).filter(
     (key): key is SportKey => key !== sport,
   );
-  const otherGames = otherSports.flatMap((key) => sportBlock(payload, key)?.games ?? []);
+  const otherGames = otherSports.flatMap((key) => (payload ? sportBlock(payload, key)?.games ?? [] : []));
 
   const [table, season, stories] = await Promise.all([
     getStandings(sport),
-    getSeasonSnapshot(sport, block.seasonYear),
-    sportStories(sport, block.games, otherGames),
+    block ? getSeasonSnapshot(sport, block.seasonYear) : Promise.resolve({ averages: [], leaders: [] }),
+    sportStories(sport, block?.games ?? [], otherGames),
   ]);
 
   return (
     <div className="container" style={{ marginTop: '2rem', marginBottom: '3rem' }}>
-      <TeamView sport={block} table={table} season={season} stories={stories} />
+      <TeamPageClient
+        key={sport}
+        sportKey={sport}
+        sport={block}
+        table={table}
+        season={season}
+        stories={stories}
+      />
       <GameDayAlerts sport={sport} />
     </div>
   );
