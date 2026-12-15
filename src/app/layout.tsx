@@ -167,6 +167,7 @@ export default function RootLayout({
               <a href="/faith" className="nav-link font-sans">Faith</a>
               <a href="/sports" className="nav-link font-sans">Sports</a>
               <a href="/print-edition" className="nav-link font-sans">Print</a>
+              <a href="/fight-for-the-family" className="btn btn-primary font-sans nav-essay-contest">Essay Contest</a>
             </nav>
           </header>
 

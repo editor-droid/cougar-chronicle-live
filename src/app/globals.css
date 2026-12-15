@@ -328,6 +328,19 @@ input:focus, textarea:focus {
   letter-spacing: 0.05em;
 }
 
+/* Compact brand button in the header nav. Stays one line when the row wraps. */
+a.nav-essay-contest {
+  align-self: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  text-transform: none;
+}
+
 .site-footer {
   margin-top: 4rem;
   padding-top: 2rem;

@@ -75,6 +75,7 @@ export default function MobileMenu() {
               </div>
 
               <nav className="mobile-nav-links">
+                <Link href="/fight-for-the-family" className="btn btn-primary font-sans nav-essay-contest">Essay Contest</Link>
                 <Link href="/news" className="mobile-nav-link font-sans">News</Link>
                 <Link href="/opinion" className="mobile-nav-link font-sans">Opinion</Link>
                 <Link href="/campus" className="mobile-nav-link font-sans">Campus</Link>
